@@ -1860,6 +1860,28 @@ test('subir de nivel con PG fijados a mano, habilidades por característica y co
   await expect(page.locator('.pc-conc')).toHaveText('Concentración: Marca del cazador ✕');
 });
 
+test('Maleficio activo: el daño de un conjuro con ataque (Descarga sobrenatural) suma su 1d6 necrótico', async ({ page }) => {
+  test.slow();
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Hexa');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Brujo' });
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  for (const q of ['maleficio', 'descarga sobrenatural']) {
+    await page.getByLabel(/^Buscar conjuro/).fill(q);
+    await page.locator('.ce-spell-results .chip').first().click();
+    await page.getByRole('button', { name: 'Añadir conjuro' }).click();
+  }
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  const atk = page.locator('section[aria-label="Ataques"]');
+  await atk.getByRole('button', { name: /^Maleficio/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Solo activar/ }).click();
+  const row = atk.locator('.pc-attack.sp', { hasText: 'Descarga sobrenatural' });
+  await row.locator('.rollbtn.dmg').first().click();
+  await expect(page.locator('.plaque-rows')).toContainText('Maleficio', { timeout: 15000 });
+  await expect(page.locator('.plaque-rows')).toContainText('Descarga sobrenatural');
+});
+
 test('subir de nivel: la vista previa de PG cuenta la Dureza enana y coincide con la hoja', async ({ page }) => {
   await page.goto('/#/jugador');
   await page.getByRole('button', { name: 'Nuevo personaje' }).click();

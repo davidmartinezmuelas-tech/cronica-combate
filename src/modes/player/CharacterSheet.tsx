@@ -6,7 +6,7 @@ import InfoPop from '../../shared/InfoPop';
 import { CONDITIONS, DMG_TYPES, XP_LEVELS } from '../../data/constants';
 import { ABILS, type Abil, type ClassData, type ClassFeature, type PlayerData } from '../../data/player';
 import { asClass, classEntries, classLevel, derive, expandCustomFeats, longRest, partsLabel, partsShort, shortRest, shortType, usesMax, type Character, type Derived } from '../../engine/character';
-import { fmt, sgn, shotParts, type RollPart } from '../../engine/dice';
+import { fmt, sgn, shotParts, withExtras, type RollPart } from '../../engine/dice';
 import { norm } from '../../engine/util';
 import Card, { InfoDialog } from '../../shared/Card';
 import Picker from '../../shared/Picker';
@@ -704,6 +704,9 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
     else switchBuff(b);
   };
   const buffAtk = hitBuffs.filter((b) => buffs.includes(b.key)).reduce((a, b) => a + b.atk, 0);
+  // Marca del cazador y Maleficio (reglas 2024): su daño extra vale con cualquier tirada de ataque, también la de un conjuro
+  const spellMarks: RollPart[] = hitBuffs.filter((b) => buffs.includes(b.key) && (b.key === 'mark' || b.key === 'hex')).map((b) => ({ expr: b.dmg, type: b.type, src: b.n }));
+  const spellMarkTags = spellMarks.length ? { tags: spellMarks.map((m) => m.src || '') } : {};
   // castigos: se lanzan al acertar y su daño va en la misma tirada que el arma (Castigo divino, abrasador, brillante…)
   const SMITES = ['Divine Smite', 'Searing Smite', 'Shining Smite', 'Thunderous Smite', 'Wrathful Smite', 'Blinding Smite', 'Staggering Smite', 'Banishing Smite'];
   const smiteSpells1 = spellList.filter((x) => (SMITES.includes(x.s!.en || '') || /^castigo (divino|abrasador|brillante|atronador|colerico|furioso|cegador|asombroso|desterrador|aturdidor)$/.test(norm(x.s!.n))) && spellRoll(x.s!.t)?.damage).map((x) => x.s!);
@@ -767,7 +770,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
                 {open && (
                   <div className="sp-row-body">
                     <span className="muted small sp-row-meta">{[s!.ct, s!.r, s!.du].filter(Boolean).join(' · ')}{sub ? ' · ' + sub : ''}{grant && sub !== grantText(grant) ? ' · ' + grantText(grant) : ''}</span>
-                    <SpellRolls c={c} d={d} s={s!} set={set} grant={grant} />
+                    <SpellRolls c={c} d={d} s={s!} set={set} grant={grant} marks={spellMarks} />
                     <button className="btn small ghost" aria-haspopup="dialog" onClick={() => setSpText(k)}>Ver texto</button>
                   </div>
                 )}
@@ -887,7 +890,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
               <p className="muted small" style={{ margin: 0 }}>{spTextOf.s!.l ? 'Nivel ' + spTextOf.s!.l : 'Truco'}{spTextOf.s!.c ? ' · concentración' : ''}{spTextOf.s!.rit ? ' · ritual' : ''}{spTextOf.sub ? ' · ' + spTextOf.sub : ''}</p>
               <p className="muted small" style={{ margin: '4px 0' }}>{[spTextOf.s!.ct, spTextOf.s!.r, spTextOf.s!.cmp, spTextOf.s!.du].filter(Boolean).join(' · ')}</p>
               <p className="pc-text">{plainText(spTextOf.s!.t)}</p>
-              <SpellRolls c={c} d={d} s={spTextOf.s!} set={set} grant={spTextOf.grant} />
+              <SpellRolls c={c} d={d} s={spTextOf.s!} set={set} grant={spTextOf.grant} marks={spellMarks} />
             </InfoDialog>
           )}
         </section>
@@ -1319,14 +1322,15 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
           const { caster, cast } = spellCastFor(c, d, sp, sp.l || 0, data, grant);
           if (!caster) return null;
           const atk = caster.atk;
+          const spMain = (p: RollPart): RollPart => (spellMarks.length ? { ...p, src: sp.n } : p);
           return (
             <div key={'sp' + k} className="pc-attack sp">
               <span className="pc-attack-n"><button type="button" className="pc-name-link" aria-haspopup="dialog" title="Ver el texto del conjuro" onClick={() => setSpText(k)}>{sp.n}</button><span className="muted small">{sp.l ? 'conjuro de nivel ' + sp.l + ' · ataque cada turno mientras dura' : 'truco'}{sp.r ? ' · ' + sp.r : ''}</span></span>
               <span className="rollrow">
                 <button className="rollbtn" onClick={() => r(sp.n + ': ataque', 'attack', d20b(atk + buffAtk), { critOn: d.critOn, ...(cast.count > 1 ? { shots: cast.count } : {}) })}>Ataque {fmt(atk + buffAtk)}{cast.count > 1 ? ' ×' + cast.count : ''}</button>
                 {cast.dmg && (cast.count > 1
-                  ? <button className="rollbtn dmg" onClick={() => roll({ label: who + ' · ' + sp.n + ': ' + cast.count + ' impactos', kind: 'damage', who, by: null, parts: shotParts(cast.dmg!, cast.count, useStore.getState().critFor, who), impacts: cast.count })}>{cast.count} × {cast.dmg.expr}{cast.dmg.type ? ' ' + shortType(cast.dmg.type) : ''}</button>
-                  : <button className="rollbtn dmg" onClick={() => roll({ label: who + ' · ' + sp.n + ': daño', kind: 'damage', who, by: null, parts: [cast.dmg!] })} title={cast.dmg.expr + (cast.dmg.type ? ' ' + cast.dmg.type : '')}>{cast.dmg.expr}{cast.dmg.type ? ' ' + shortType(cast.dmg.type) : ''}</button>)}
+                  ? <button className="rollbtn dmg" onClick={() => roll({ label: who + ' · ' + sp.n + ': ' + cast.count + ' impactos', kind: 'damage', who, by: null, parts: withExtras(shotParts(spMain(cast.dmg!), cast.count, useStore.getState().critFor, who), spellMarks), impacts: cast.count, ...spellMarkTags })}>{cast.count} × {cast.dmg.expr}{cast.dmg.type ? ' ' + shortType(cast.dmg.type) : ''}</button>
+                  : <button className="rollbtn dmg" onClick={() => roll({ label: who + ' · ' + sp.n + ': daño', kind: 'damage', who, by: null, parts: withExtras([spMain(cast.dmg!)], spellMarks), ...spellMarkTags })} title={cast.dmg.expr + (cast.dmg.type ? ' ' + cast.dmg.type : '')}>{cast.dmg.expr}{cast.dmg.type ? ' ' + shortType(cast.dmg.type) : ''}</button>)}
               </span>
             </div>
           );

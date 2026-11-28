@@ -74,6 +74,10 @@ export type RollKind = 'attack' | 'check' | 'save' | 'damage' | 'free' | 'death'
 export const shotParts = (p: RollPart, n: number, crit: { who: string; shots?: boolean[] } | null | undefined, who: string): RollPart[] =>
   Array.from({ length: n }, (_, i) => (crit?.who === who && crit.shots ? { ...p, crit: !!crit.shots[i] } : p));
 
+/** Tras cada parte de daño, los extras de los conjuros activos (Marca del cazador, Maleficio); cada uno hereda el crítico de su disparo. */
+export const withExtras = (parts: RollPart[], extras: RollPart[]): RollPart[] =>
+  extras.length ? parts.flatMap((p) => [p, ...extras.map((m) => (p.crit === undefined ? m : { ...m, crit: p.crit }))]) : parts;
+
 export interface RollPart {
   expr: string;
   type?: string;
