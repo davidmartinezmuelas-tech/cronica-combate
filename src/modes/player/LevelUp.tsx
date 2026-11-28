@@ -4,6 +4,7 @@ import { applyFeatAsi, featAsi, featAsiOptions } from '../../engine/featAsi';
 import { asClass, classEntries, derive, totalLevel, type Character, type ClassEntry } from '../../engine/character';
 import { activeChoices, choiceCount, spellSwapRules, subLvOf, subclassCaster, subclassSpells, subclassText } from '../../engine/subclassChoices';
 import { classAlwaysSpells } from '../../engine/spellPrep';
+import { isRepeatable } from '../../engine/repeatFeats';
 import { grantedSpells } from '../../engine/grantedSpells';
 import { fmt } from '../../engine/dice';
 import { norm, sameFeat } from '../../engine/util';
@@ -337,7 +338,7 @@ export default function LevelUp({ c, data, lib, onClose, onDone }: { c: Characte
                 <>
                   <select className="input" aria-label="Dote" value={asi.feat} onChange={(e) => { setFeatAbil(''); setAsi({ ...asi, feat: e.target.value }); }}>
                     <option value="">Elige una dote</option>
-                    {[...feats, ...epic].filter((f) => !c.feats.includes(f.n)).map((f) => <option key={f.n} value={f.n}>{f.n}{epic.includes(f) ? ' (don épico)' : ''}</option>)}
+                    {[...feats, ...epic].filter((f) => !c.feats.includes(f.n) || isRepeatable(featText(f.n))).map((f) => <option key={f.n} value={f.n}>{f.n}{epic.includes(f) ? ' (don épico)' : ''}</option>)}
                   </select>
                   {asi.feat && <p className="pc-text small lvl-feat-d" style={{ margin: 0 }}>{plainText(featText(asi.feat))}</p>}
                   {featFa && (faOpts.length

@@ -1,5 +1,5 @@
 import { DMG_TYPES } from '../data/constants';
-import type { Abil, ClassData, PlayerData } from '../data/player';
+import { SKILL_ABIL, type Abil, type ClassData, type PlayerData } from '../data/player';
 import type { LibSubclass } from './bookImport';
 import type { DiceResource } from './subclassActions';
 import type { Character } from './character';
@@ -207,8 +207,13 @@ export function subclassCaster(c: Pick<Character, 'classId' | 'subclass' | 'leve
 
 /** Habilidades con competencia que dan las elecciones de su subclase (claves de habilidad). */
 export function choiceSkills(c: Character): string[] {
-  return activeChoices(c).filter((d) => 'skills' in d.from).flatMap((d) => (c.choices?.[d.id] || []).slice(0, choiceCount(d, c.level)));
+  return [...activeChoices(c).filter((d) => 'skills' in d.from).flatMap((d) => (c.choices?.[d.id] || []).slice(0, choiceCount(d, c.level))), ...skilledSkills(c)];
 }
+
+/** Elecciones de la dote Hábil (repetible): hasta tres habilidades o herramientas cada vez; las claves de habilidad dan competencia. */
+export const SKILLED_KEY = 'feat.skilled';
+export const skilledPicks = (c: Pick<Character, 'choices'>): string[] => Object.entries(c.choices || {}).filter(([k]) => k === SKILLED_KEY || k.startsWith(SKILLED_KEY + '.')).flatMap(([, v]) => v.slice(0, 3).filter(Boolean));
+export const skilledSkills = (c: Pick<Character, 'choices'>): string[] => skilledPicks(c).filter((k) => k in SKILL_ABIL);
 
 /** Nivel de clase con el que se tiene un conjuro de subclase de cierto nivel (2024): lanzadores completos y de pacto 3/5/7/9, semilanzadores 3/5/9/13/17. */
 export const subclassSpellLevel = (spellLevel: number, caster: ClassData['caster'] | undefined) =>

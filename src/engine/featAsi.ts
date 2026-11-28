@@ -60,9 +60,11 @@ export function applyFeatAsi(c: Pick<Character, 'abil' | 'saveExtra' | 'choices'
 }
 
 /** Deshace lo que dio la dote al quitarla (la característica y la competencia que añadió), si se aplicó desde la hoja. */
-export function removeFeatAsi(c: Pick<Character, 'abil' | 'saveExtra' | 'choices'>, feat: string): Partial<Character> {
+export function removeFeatAsi(c: Pick<Character, 'abil' | 'saveExtra' | 'choices'>, feat: string, onlyLast = false): Partial<Character> {
   const all = c.choices?.[FEAT_ASI_KEY] || [];
-  const mine = all.filter((x) => x.split('|')[0] === feat);
+  const every = all.filter((x) => x.split('|')[0] === feat);
+  // una dote repetible: al quitar una vez, solo se deshace lo de la última
+  const mine = onlyLast ? every.slice(-1) : every;
   if (!mine.length) return {};
   let abil = c.abil;
   let save = c.saveExtra;
@@ -71,5 +73,5 @@ export function removeFeatAsi(c: Pick<Character, 'abil' | 'saveExtra' | 'choices
     abil = { ...abil, [a as Abil]: Math.max(1, abil[a as Abil] - 1) };
     if (s === '1') save = save.filter((k) => k !== a);
   }
-  return { abil, saveExtra: save, choices: { ...(c.choices || {}), [FEAT_ASI_KEY]: all.filter((x) => x.split('|')[0] !== feat) } };
+  return { abil, saveExtra: save, choices: { ...(c.choices || {}), [FEAT_ASI_KEY]: onlyLast ? all.filter((_, j) => j !== all.lastIndexOf(every[every.length - 1])) : all.filter((x) => x.split('|')[0] !== feat) } };
 }

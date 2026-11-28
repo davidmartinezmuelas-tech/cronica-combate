@@ -93,11 +93,14 @@ export function featureRows(c: Character, data: PlayerData | null, lib: LibraryD
   sp?.t.forEach((f) => add(f, sp.n));
   if (levelOnly) return rows;
   const CAT: Record<string, string> = { origin: 'Dote de origen', general: 'Dote', 'fighting-style': 'Estilo de combate', 'epic-boon': 'Don épico', other: 'Rasgo propio' };
-  [...c.feats, ...grantedFeats(c)].forEach((name) => {
+  // una dote repetible tomada varias veces sale en una sola fila, con cuántas
+  const allFeats = [...c.feats, ...grantedFeats(c)];
+  [...new Set(allFeats)].forEach((name) => {
+    const times = allFeats.filter((x) => x === name).length;
     const ft = data?.feats.find((x) => x.n === name);
-    if (ft) { add({ lv: 0, n: ft.n, d: ft.d, u: ft.u }, CAT[ft.cat] || 'Dote'); return; }
+    if (ft) { add({ lv: 0, n: ft.n + (times > 1 ? ' ×' + times : ''), d: ft.d, u: ft.u }, CAT[ft.cat] || 'Dote'); return; }
     const lf = lib.feats.find((x) => x.n === name);
-    if (lf) rows.push({ key: lf.id, n: lf.n, d: (lf.req ? 'Requisitos: ' + lf.req + '\n\n' : '') + lf.d, src: CAT[lf.cat] || 'Dote', max: null, per: '' });
+    if (lf) rows.push({ key: lf.id, n: lf.n + (times > 1 ? ' ×' + times : ''), d: (lf.req ? 'Requisitos: ' + lf.req + '\n\n' : '') + lf.d, src: CAT[lf.cat] || 'Dote', max: null, per: '' });
   });
   expandCustomFeats(c.customFeats).forEach((f) => rows.push({ key: f.id, n: f.n, d: f.d, src: CAT[f.cat] || 'Rasgo propio', max: f.max && f.max > 0 ? f.max : null, per: f.per, ...(f.fx ? { fx: f.fx } : {}) }));
   return rows;

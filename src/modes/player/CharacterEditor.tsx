@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
-import { ABILS, type Abil } from '../../data/player';
+import { ABILS, SKILL_ABIL, type Abil } from '../../data/player';
 import { asClass, classEntries, derive, totalLevel, weaponFromData, type Character, type ClassEntry, type CharWeapon, type CustomFeat, type FeatCat } from '../../engine/character';
-import { choiceSkills, subLvOf, subclassCaster, subclassSpells, subclassText } from '../../engine/subclassChoices';
+import { choiceSkills, grantedFeats, SKILLED_KEY, subLvOf, subclassCaster, subclassSpells, subclassText } from '../../engine/subclassChoices';
+import { dropInstance, featCount, instKey, isRepeatable, isSkilled, miCount } from '../../engine/repeatFeats';
 import { norm, sameFeat, uid } from '../../engine/util';
 import { SHEET_IMPORT_KEY } from '../../engine/characterImport';
 import { DRACONIC_ANCESTRY } from '../../engine/classEffects';
 import { assignSpells, casterPreps, classAlwaysSpells } from '../../engine/spellPrep';
-import { featGrantsOf, hasMagicInitiate, MI_FROM_BACKGROUND, MI_KEY, SPECIES_ABIL_KEY, speciesHasSpells, TOME_KEY } from '../../engine/grantedSpells';
+import { featGrantsOf, MI_FROM_BACKGROUND, MI_KEY, SPECIES_ABIL_KEY, speciesHasSpells, TOME_KEY } from '../../engine/grantedSpells';
 import { hasInvocation } from '../../engine/subclassChoices';
 import { InfoDialog } from '../../shared/Card';
 import Picker from '../../shared/Picker';
@@ -171,8 +172,18 @@ export default function CharacterEditor({ c }: { c: Character }) {
 
   const featGroups = FEAT_CATS.filter(([cat]) => cat !== 'other' && (cat !== 'fighting-style' || STYLE_CLASSES.includes(c.classId) || c.feats.some((f) => allFeats.find((x) => x.n === f)?.cat === cat)) && (cat !== 'epic-boon' || c.level >= 19));
   // elegir una dote aplica su mejora de característica (la que elige el jugador); quitarla la deshace
-  const toggleFeat = (f: { n: string }, text = '') => {
-    if (c.feats.includes(f.n)) { set({ feats: c.feats.filter((x) => x !== f.n), ...removeFeatAsi(c, f.n) }); return; }
+  const toggleFeat = (f: { n: string }, text = '', again = false) => {
+    const own = c.feats.filter((x) => x === f.n).length;
+    if (own && !again) {
+      // una dote repetible se quita de una en una (la última); sus elecciones se van con ella y las de las siguientes suben un puesto
+      const rep = isRepeatable(text);
+      const ra = removeFeatAsi(c, f.n, rep);
+      const base = isSkilled(f.n) ? SKILLED_KEY : /^iniciado en la magia|^magic initiate/i.test(f.n) ? MI_KEY : '';
+      let choices = ra.choices || c.choices || {};
+      if (base) choices = dropInstance(choices, base, own - 1, featCount(c, f.n));
+      set({ ...ra, feats: rep ? c.feats.filter((_, j) => j !== c.feats.lastIndexOf(f.n)) : c.feats.filter((x) => x !== f.n), ...(base || ra.choices ? { choices } : {}) });
+      return;
+    }
     const fa = text ? featAsi(text) : null;
     const opts = fa ? featAsiOptions(fa, c, data) : [];
     const pick = (opts.includes(featAbil as Abil) ? featAbil : opts[0]) as Abil | undefined;
@@ -382,36 +393,40 @@ export default function CharacterEditor({ c }: { c: Character }) {
             return (
               <Picker key={cat} title={title} summary={mine.join(', ')}>
                 <div className="chips">
-                  {list.map((f) => <button key={f.id} className={c.feats.includes(f.n) ? 'chip on' : 'chip'} aria-pressed={c.feats.includes(f.n)} onClick={() => { setFeatAbil(''); setFeatInfo({ n: f.n, cat }); }}>{f.n}</button>)}
+                  {list.map((f) => { const n = c.feats.filter((x) => x === f.n).length; return <button key={f.id} className={n ? 'chip on' : 'chip'} aria-pressed={n > 0} onClick={() => { setFeatAbil(''); setFeatInfo({ n: f.n, cat }); }}>{f.n}{n > 1 ? ' ×' + n : ''}</button>; })}
                 </div>
               </Picker>
             );
           })}
-          {/* Iniciado en la magia: lista (la fija el trasfondo si viene de él), característica, dos trucos y un conjuro de nivel 1 */}
-          {hasMagicInitiate(c) && (() => {
-            const mi = c.choices?.[MI_KEY] || [];
-            const fixed = MI_FROM_BACKGROUND[c.backgroundId];
-            const listCls = fixed || mi[0] || 'cleric';
+          {/* Iniciado en la magia (repetible, con otra lista cada vez): lista (la fija el trasfondo si viene de él), característica, dos trucos y un conjuro de nivel 1 */}
+          {Array.from({ length: miCount(c) }, (_, inst) => {
+            const key = instKey(MI_KEY, inst);
+            const mi = c.choices?.[key] || [];
+            const fixed = inst === 0 ? MI_FROM_BACKGROUND[c.backgroundId] : undefined;
+            const others = Array.from({ length: miCount(c) }, (_, j) => j).filter((j) => j !== inst).map((j) => c.choices?.[instKey(MI_KEY, j)]?.[0] || (j === 0 ? MI_FROM_BACKGROUND[c.backgroundId] : undefined)).filter(Boolean);
+            const lists = ['cleric', 'druid', 'wizard'].filter((id) => !others.includes(id));
+            const listCls = fixed || mi[0] || lists[0] || 'cleric';
             const k = data.classes.find((x) => x.id === listCls);
             const pool = spellIdx.list.filter((x) => k?.spells.includes(x.id));
-            const put = (i: number, v: string) => { const n = [listCls, mi[1] || 'wis', mi[2] || '', mi[3] || '', mi[4] || '']; n[i] = v; if (i === 0) { n[2] = ''; n[3] = ''; n[4] = ''; } set({ choices: { ...(c.choices || {}), [MI_KEY]: n } }); };
+            const sfx = inst ? ' (' + (inst + 1) + ')' : '';
+            const put = (i: number, v: string) => { const n = [listCls, mi[1] || 'wis', mi[2] || '', mi[3] || '', mi[4] || '']; n[i] = v; if (i === 0) { n[2] = ''; n[3] = ''; n[4] = ''; } set({ choices: { ...(c.choices || {}), [key]: n } }); };
             const pick = (i: number, lvl: number, label: string) => (
-              <div className="field"><label htmlFor={'ce-mi' + i}>{label}</label>
-                <select id={'ce-mi' + i} className="input" value={mi[i] || ''} onChange={(e) => put(i, e.target.value)}>
+              <div className="field"><label htmlFor={'ce-mi' + inst + '-' + i}>{label + sfx}</label>
+                <select id={'ce-mi' + inst + '-' + i} className="input" value={mi[i] || ''} onChange={(e) => put(i, e.target.value)}>
                   <option value="">Elige…</option>
                   {pool.filter((x) => (x.l || 0) === lvl).sort((a, b) => a.n.localeCompare(b.n, 'es')).map((x) => <option key={x.id} value={x.id}>{x.n}</option>)}
                 </select></div>
             );
             return (
-              <fieldset className="fs ce-mi">
-                <legend>Iniciado en la magia</legend>
+              <fieldset key={key} className="fs ce-mi">
+                <legend>Iniciado en la magia{miCount(c) > 1 ? ' ' + (inst + 1) : ''}</legend>
                 <div className="row2">
-                  <div className="field"><label htmlFor="ce-mi0">Lista de conjuros</label>
-                    <select id="ce-mi0" className="input" value={listCls} disabled={!!fixed} onChange={(e) => put(0, e.target.value)}>
-                      {['cleric', 'druid', 'wizard'].map((id) => <option key={id} value={id}>{data.classes.find((x) => x.id === id)?.n || id}</option>)}
+                  <div className="field"><label htmlFor={'ce-mi' + inst + '-0'}>{'Lista de conjuros' + sfx}</label>
+                    <select id={'ce-mi' + inst + '-0'} className="input" value={listCls} disabled={!!fixed} onChange={(e) => put(0, e.target.value)}>
+                      {lists.map((id) => <option key={id} value={id}>{data.classes.find((x) => x.id === id)?.n || id}</option>)}
                     </select></div>
-                  <div className="field"><label htmlFor="ce-mi1">Característica para lanzarlos</label>
-                    <select id="ce-mi1" className="input" value={mi[1] || 'wis'} onChange={(e) => put(1, e.target.value)}>
+                  <div className="field"><label htmlFor={'ce-mi' + inst + '-1'}>{'Característica para lanzarlos' + sfx}</label>
+                    <select id={'ce-mi' + inst + '-1'} className="input" value={mi[1] || 'wis'} onChange={(e) => put(1, e.target.value)}>
                       {(['int', 'wis', 'cha'] as const).map((a) => <option key={a} value={a}>{ABIL_N[a]}</option>)}
                     </select></div>
                 </div>
@@ -420,7 +435,34 @@ export default function CharacterEditor({ c }: { c: Character }) {
                 {fixed && <span className="muted small">La lista la fija tu trasfondo.</span>}
               </fieldset>
             );
-          })()}
+          })}
+          {/* Hábil (repetible): tres habilidades o herramientas cada vez; las habilidades dan competencia solas */}
+          {Array.from({ length: [...c.feats, ...grantedFeats(c)].filter(isSkilled).length }, (_, inst) => {
+            const key = instKey(SKILLED_KEY, inst);
+            const cur = c.choices?.[key] || [];
+            const put = (i: number, v: string) => { const n = [cur[0] || '', cur[1] || '', cur[2] || '']; n[i] = v; set({ choices: { ...(c.choices || {}), [key]: n } }); };
+            const taken = (i: number) => Object.entries(c.choices || {}).filter(([kk]) => kk === SKILLED_KEY || kk.startsWith(SKILLED_KEY + '.')).flatMap(([kk, v]) => (kk === key ? v.filter((_, j) => j !== i) : v));
+            return (
+              <fieldset key={key} className="fs ce-mi">
+                <legend>Hábil{inst ? ' ' + (inst + 1) : ''}: tres habilidades o herramientas</legend>
+                {[0, 1, 2].map((i) => {
+                  const v = cur[i] || '';
+                  const tool = !!v && !(v in SKILL_ABIL);
+                  return (
+                    <div className="row2" key={i}>
+                      <div className="field"><label htmlFor={'ce-sk' + inst + '-' + i}>{'Competencia ' + (i + 1) + (inst ? ' (' + (inst + 1) + ')' : '')}</label>
+                        <select id={'ce-sk' + inst + '-' + i} className="input" value={tool ? '__tool' : v} onChange={(e) => put(i, e.target.value === '__tool' ? 'Herramienta' : e.target.value)}>
+                          <option value="">Elige…</option>
+                          {Object.entries(data.skills).filter(([sk]) => !taken(i).includes(sk)).map(([sk, nm]) => <option key={sk} value={sk}>{nm}</option>)}
+                          <option value="__tool">Herramienta…</option>
+                        </select></div>
+                      {tool && <div className="field"><label htmlFor={'ce-skt' + inst + '-' + i}>{'Herramienta ' + (i + 1)}</label><input id={'ce-skt' + inst + '-' + i} className="input" value={v} onChange={(e) => put(i, e.target.value)} /></div>}
+                    </div>
+                  );
+                })}
+              </fieldset>
+            );
+          })}
           {/* Pacto del tomo: tres trucos y dos rituales de nivel 1 de cualquier lista, en tu Libro de las sombras */}
           {/* dotes que dan conjuros (Tocado por las hadas, Telequinético, Lanzador de rituales…): su característica y lo que se elige */}
           {featGrantsOf(c).map((g) => {
@@ -704,6 +746,7 @@ export default function CharacterEditor({ c }: { c: Character }) {
           const text = data.feats.find((f) => f.n === featInfo.n)?.d || lib.feats.find((f) => f.n === featInfo.n)?.d || '';
           const req = lib.feats.find((f) => f.n === featInfo.n)?.req;
           const has = c.feats.includes(featInfo.n);
+          const repeatable = isRepeatable(text);
           const fa = featAsi(text);
           const opts = fa ? featAsiOptions(fa, c, data) : [];
           const pickA = (opts.includes(featAbil as Abil) ? featAbil : opts[0]) as Abil | undefined;
@@ -711,15 +754,16 @@ export default function CharacterEditor({ c }: { c: Character }) {
             <InfoDialog title={featInfo.n} onClose={() => setFeatInfo(null)}>
               <p className="muted small" style={{ margin: 0 }}>{CAT_ONE[featInfo.cat as FeatCat] || 'Dote'}{req ? ' · Requisito: ' + req : ''}</p>
               {text ? <div className="pc-text info-text">{plainText(text)}</div> : <p className="muted small">Sin texto en este dispositivo.</p>}
-              {fa && !has && (opts.length ? (
+              {fa && (!has || repeatable) && (opts.length ? (
                 <div className="field"><label htmlFor="ce-featasi">Mejora de característica{fa.save ? ' y competencia en su salvación' : ''}</label>
                   <select id="ce-featasi" className="input" value={pickA} onChange={(e) => setFeatAbil(e.target.value)} disabled={opts.length === 1}>
                     {opts.map((a) => <option key={a} value={a}>{ABIL_N[a]} {c.abil[a]} → {Math.min(fa.max, c.abil[a] + 1)}</option>)}
                   </select></div>
               ) : <p className="warn small" role="status" style={{ margin: 0 }}>Ninguna de sus características se puede subir ya: se añade la dote sin la mejora.</p>)}
-              {fa && has && <p className="muted small" style={{ margin: 0 }}>Al quitarla, se deshace la mejora de característica que dio desde aquí.</p>}
+              {fa && has && !repeatable && <p className="muted small" style={{ margin: 0 }}>Al quitarla, se deshace la mejora de característica que dio desde aquí.</p>}
               <div className="rollrow">
-                <button className={has ? 'btn small' : 'btn small primary'} onClick={() => { toggleFeat({ n: featInfo.n }, text); setFeatInfo(null); }}>{has ? 'Quitar dote' : 'Elegir dote'}</button>
+                <button className={has ? 'btn small' : 'btn small primary'} onClick={() => { toggleFeat({ n: featInfo.n }, text); setFeatInfo(null); }}>{has ? (repeatable ? 'Quitar una' : 'Quitar dote') : 'Elegir dote'}</button>
+                {has && repeatable && <button className="btn small primary" onClick={() => { toggleFeat({ n: featInfo.n }, text, true); setFeatInfo(null); }}>Añadir otra vez</button>}
                 <button className="btn small ghost" onClick={() => setFeatInfo(null)}>Volver</button>
               </div>
             </InfoDialog>

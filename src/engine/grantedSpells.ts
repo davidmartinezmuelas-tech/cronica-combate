@@ -1,5 +1,6 @@
 import type { Abil } from '../data/player';
 import { classLevel, type Character } from './character';
+import { instKey, miCount } from './repeatFeats';
 import { grantedFeats, hasInvocation } from './subclassChoices';
 import { isActive, itemKey } from './magicItems';
 import { norm } from './util';
@@ -93,8 +94,10 @@ export function grantedSpells(c: Character, list: { id: string; en?: string }[],
     const abil = (['int', 'wis', 'cha'].includes(chosen || '') ? chosen : (['int', 'wis', 'cha'] as Abil[]).reduce((a, b) => (mods[b] > mods[a] ? b : a), 'int')) as Abil;
     for (const [lv, en, how] of sp.at) if (c.level >= lv) out.push({ en, how, src: sp.n, abil });
   }
-  const mi = c.choices?.[MI_KEY];
-  if (hasMagicInitiate(c) && mi?.length) {
+  // Iniciado en la magia es repetible (con otra lista cada vez): cada repetición con sus elecciones
+  for (let i = 0; i < miCount(c); i++) {
+    const mi = c.choices?.[instKey(MI_KEY, i)];
+    if (!mi?.length) continue;
     const abil = (['int', 'wis', 'cha'].includes(mi[1]) ? mi[1] : 'int') as Abil;
     mi.slice(2, 4).filter(Boolean).forEach((id) => out.push({ en: '#' + id, how: 'known', src: 'Iniciado en la magia', abil }));
     if (mi[4]) out.push({ en: '#' + mi[4], how: 'lr', src: 'Iniciado en la magia', abil });

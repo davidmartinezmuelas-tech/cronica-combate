@@ -1554,6 +1554,43 @@ test('invocaciones repetibles: Lecciones de los Primeros se elige varias veces, 
   await expect(inv.locator(':scope > summary')).toContainText('(1 de 5)');
 });
 
+test('dotes repetibles: Iniciado en la magia y Hábil se toman más de una vez, cada una con sus elecciones', async ({ page }) => {
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Pip');
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  const feats = page.locator('details.picker', { hasText: 'Dotes de origen' });
+  await feats.locator(':scope > summary').click();
+  const dlg = page.getByRole('dialog');
+  // Iniciado en la magia: elegirla y volver a añadirla
+  await feats.getByRole('button', { name: 'Iniciado en la magia', exact: true }).click();
+  await expect(dlg.getByRole('button', { name: 'Añadir otra vez' })).toHaveCount(0);
+  await dlg.getByRole('button', { name: 'Elegir dote' }).click();
+  await feats.getByRole('button', { name: 'Iniciado en la magia', exact: true }).click();
+  await dlg.getByRole('button', { name: 'Añadir otra vez' }).click();
+  await expect(feats.getByRole('button', { name: 'Iniciado en la magia ×2' })).toBeVisible();
+  // cada repetición con su lista (la segunda no ofrece la lista de la primera)
+  await page.getByLabel('Lista de conjuros', { exact: true }).selectOption({ label: 'Clérigo' });
+  await expect(page.getByLabel('Lista de conjuros (2)').locator('option', { hasText: /^Clérigo$/ })).toHaveCount(0);
+  await page.getByLabel('Lista de conjuros (2)').selectOption({ label: 'Mago' });
+  await page.getByLabel('Truco', { exact: true }).selectOption({ label: 'Luz' });
+  await page.getByLabel('Truco (2)', { exact: true }).selectOption({ label: 'Prestidigitación' });
+  // Hábil dos veces: las habilidades dan competencia solas
+  await feats.getByRole('button', { name: 'Hábil', exact: true }).click();
+  await dlg.getByRole('button', { name: 'Elegir dote' }).click();
+  await feats.getByRole('button', { name: 'Hábil', exact: true }).click();
+  await dlg.getByRole('button', { name: 'Añadir otra vez' }).click();
+  await page.getByLabel('Competencia 1', { exact: true }).selectOption({ label: 'Atletismo' });
+  await page.getByLabel('Competencia 1 (2)', { exact: true }).selectOption({ label: 'Conocimiento arcano' });
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  const sp = page.locator('section[aria-label="Conjuros"]');
+  await expect(sp).toContainText('Luz');
+  await expect(sp).toContainText('Prestidigitación');
+  await expect(page.locator('.pc-skill', { hasText: 'Atletismo' }).locator('.dot')).toHaveClass(/on/);
+  await expect(page.locator('.pc-skill', { hasText: 'Conocimiento arcano' }).locator('.dot')).toHaveClass(/on/);
+  await expect(page.locator('.pc-features .card', { hasText: 'Hábil ×2' }).first()).toBeVisible();
+});
+
 test('rasgos con usos (Astucia mágica recupera espacios de pacto, Afinidad con la piedra) y pestañas de conjuros', async ({ page }) => {
   await page.goto('/#/jugador');
   await page.getByRole('button', { name: 'Nuevo personaje' }).click();
