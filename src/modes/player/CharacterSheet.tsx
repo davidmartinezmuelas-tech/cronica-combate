@@ -16,7 +16,7 @@ import { useLibrary, type LibraryData } from '../../store/library';
 import { usePlayer } from '../../store/player';
 import { useStore } from '../../store/useStore';
 import type { RollSpec } from '../../store/state';
-import { hasInvocation, subclassSpells, subclassText } from '../../engine/subclassChoices';
+import { grantedFeats, hasInvocation, subclassSpells, subclassText } from '../../engine/subclassChoices';
 import { assignSpells, casterPreps, classAlwaysSpells } from '../../engine/spellPrep';
 import { concDc, concOf, withConc, withoutConc } from '../../engine/concentration';
 import { spellCast, spellRoll } from '../../engine/spellRoll';
@@ -93,7 +93,7 @@ export function featureRows(c: Character, data: PlayerData | null, lib: LibraryD
   sp?.t.forEach((f) => add(f, sp.n));
   if (levelOnly) return rows;
   const CAT: Record<string, string> = { origin: 'Dote de origen', general: 'Dote', 'fighting-style': 'Estilo de combate', 'epic-boon': 'Don épico', other: 'Rasgo propio' };
-  c.feats.forEach((name) => {
+  [...c.feats, ...grantedFeats(c)].forEach((name) => {
     const ft = data?.feats.find((x) => x.n === name);
     if (ft) { add({ lv: 0, n: ft.n, d: ft.d, u: ft.u }, CAT[ft.cat] || 'Dote'); return; }
     const lf = lib.feats.find((x) => x.n === name);

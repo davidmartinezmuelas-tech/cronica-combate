@@ -5,7 +5,7 @@ import { shortType } from '../../engine/character';
 import { fmt, shotParts } from '../../engine/dice';
 import { saveEffectOf } from '../../engine/saveEffect';
 import { spellCast, spellRoll } from '../../engine/spellRoll';
-import { hasInvocation } from '../../engine/subclassChoices';
+import { invocationCovers } from '../../engine/subclassChoices';
 import { concOf, withConc } from '../../engine/concentration';
 import { castOnPatch, debuffOf, spellFx } from '../../engine/spellEffects';
 import { elementalTypes } from '../../engine/metamagic';
@@ -32,7 +32,7 @@ export function spellCastFor(c: Character, d: Derived, s: SpellEntry, lv: number
   // Lanzamiento de conjuros potente (clérigo o druida de nivel 7): + Sabiduría al daño de sus trucos
   const potent = base === 0 && [c.choices?.['cleric.blessed']?.[0], c.choices?.['druid.fury']?.[0]].includes('Lanzamiento de conjuros potente');
   // Ráfaga agónica (invocación de brujo): + Carisma al daño de sus trucos de brujo
-  const agonizing = base === 0 && hasInvocation(c, 'Ráfaga agónica') && !!data?.classes.find((k) => k.id === 'warlock')?.spells.includes(s.id);
+  const agonizing = base === 0 && invocationCovers(c, 'Ráfaga agónica', s.n) && !!data?.classes.find((k) => k.id === 'warlock')?.spells.includes(s.id);
   // sin tirada (Escudo, Detectar magia…): solo «Lanzar»
   const none = { attack: null, save: null, half: false, damage: null, heal: null, count: 1, cantrip: null, upDice: '', upCount: false } as const;
   const rr = r || none;

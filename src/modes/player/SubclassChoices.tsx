@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { PlayerData } from '../../data/player';
 import type { Character } from '../../engine/character';
-import { activeChoices, choiceCount, choiceOptions, invocationOptions, spellOptions, subclassText, type ChoiceDef, type ChoiceOption } from '../../engine/subclassChoices';
+import { activeChoices, choiceCount, choiceOptions, invBase, invocationOptions, repeatKind, spellOptions, subclassText, type ChoiceDef, type ChoiceOption } from '../../engine/subclassChoices';
 import { norm } from '../../engine/util';
 import Picker from '../../shared/Picker';
 import type { LibraryData } from '../../store/library';
@@ -38,11 +38,52 @@ export function choiceRows(rs: ResolvedChoice[]): { key: string; n: string; d: s
   return rs.flatMap(({ def, options, picked }) => {
     if (!picked.length || 'spells' in def.from) return [];
     if ('section' in def.from || 'feature' in def.from || 'invocations' in def.from) {
-      return picked.map((p) => ({ key: def.id + ':' + p, n: p, d: options.find((o) => o.n === p)?.d || '', src: def.label }));
+      return picked.map((p, i) => ({ key: def.id + ':' + p + (i ? '#' + i : ''), n: p, d: options.find((o) => o.n === invBase(p))?.d || '', src: def.label }));
     }
     const names = picked.map((p) => { const o = options.find((x) => x.n === p); return o ? shown(def, o) : p; });
     return [{ key: def.id, n: def.label + ': ' + names.join(', '), d: '', src: 'Subclase' }];
   });
+}
+
+/**
+ * Invocaciones arcanas: las repetibles (Lecciones de los Primeros, Ráfaga agónica…) se pueden elegir varias veces y cada
+ * vez lleva su opción (una dote de origen o un truco de brujo distintos). Cada elegida sale en una fila.
+ */
+function InvocationPicker({ n, options, picked, title, feats, cantrips, setPicked }: ResolvedChoice & { title: string; feats: string[]; cantrips: string[]; setPicked: (v: string[]) => void }) {
+  const toggle = (name: string) => setPicked(picked.some((p) => invBase(p) === name) ? picked.filter((p) => invBase(p) !== name) : [...picked, name]);
+  const valueOf = (p: string) => p.slice(invBase(p).length + 2);
+  return (
+    <Picker title={title} summary={picked.join(', ')}>
+      <div className="chips">
+        {options.map((o) => {
+          const rep = !!repeatKind(o.n);
+          const count = picked.filter((p) => invBase(p) === o.n).length;
+          return <button key={o.n} className={count ? 'chip on' : 'chip'} aria-pressed={count > 0} disabled={picked.length >= n && (rep || !count)} title={o.d + (rep ? ' (Se puede elegir más de una vez.)' : '')} onClick={() => (rep ? setPicked([...picked, o.n]) : toggle(o.n))}>{o.n}{rep && count > 1 ? ' ×' + count : ''}</button>;
+        })}
+      </div>
+      {picked.length > 0 && (
+        <ul className="pc-features">
+          {picked.map((p, i) => {
+            const base = invBase(p);
+            const kind = repeatKind(p);
+            if (!kind) return <li key={i}><details><summary><b>{base}</b></summary><p className="pc-text">{options.find((o) => o.n === base)?.d}</p></details></li>;
+            const taken = picked.filter((q, j) => j !== i && repeatKind(q) === kind && invBase(q) === base).map(valueOf);
+            const list = (kind === 'feat' ? feats : cantrips).filter((x) => !taken.includes(x) || x === valueOf(p));
+            return (
+              <li key={i} className="rollrow">
+                <b>{base}</b>
+                <select className="input pc-slot-pick" aria-label={(kind === 'feat' ? 'Dote de ' : 'Truco de ') + base + ' ' + (i + 1)} value={valueOf(p)} onChange={(e) => setPicked(picked.map((q, j) => (j === i ? base + (e.target.value ? ': ' + e.target.value : '') : q)))}>
+                  <option value="">{kind === 'feat' ? 'Elige una dote de origen' : 'Elige un truco de brujo'}</option>
+                  {list.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+                <button className="chip" aria-label={'Quitar ' + base + ' ' + (i + 1)} onClick={() => setPicked(picked.filter((_, j) => j !== i))}>✕</button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Picker>
+  );
 }
 
 /** Elección entre muchos conjuros: buscador y los elegidos arriba. */
@@ -105,6 +146,12 @@ export default function SubclassChoices({ c, data, lib, set, restOnly = false }:
         }
         if (!options.length) {
           return <p key={def.id} className="muted small" style={{ margin: 0 }}><b>{def.label}</b>: las opciones salen del rasgo de tu libro. Importa (o vuelve a importar) el Manual del Jugador en «Biblioteca» para elegirlas aquí.</p>;
+        }
+        if ('invocations' in def.from) {
+          // dotes de origen (del SRD y de la biblioteca) que aún no tiene, y trucos de brujo
+          const origin = [...new Set([...(data?.feats || []), ...lib.feats].filter((f) => f.cat === 'origin').map((f) => f.n))].filter((f) => !c.feats.includes(f)).sort((a, b) => a.localeCompare(b, 'es'));
+          const cantrips = spellIdx.loaded ? (data?.classes.find((k) => k.id === 'warlock')?.spells || []).map((id) => spellIdx.get(id)).filter((s) => s && !s.l).map((s) => s!.n).sort((a, b) => a.localeCompare(b, 'es')) : [];
+          return <InvocationPicker key={def.id} {...r} title={title} feats={origin} cantrips={cantrips} setPicked={(v) => setPicked(def.id, v)} />;
         }
         if (n === 1) {
           return (

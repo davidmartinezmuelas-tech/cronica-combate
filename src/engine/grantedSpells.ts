@@ -1,6 +1,6 @@
 import type { Abil } from '../data/player';
 import { classLevel, type Character } from './character';
-import { hasInvocation } from './subclassChoices';
+import { grantedFeats, hasInvocation } from './subclassChoices';
 import { isActive, itemKey } from './magicItems';
 import { norm } from './util';
 
@@ -69,12 +69,12 @@ export const FEAT_GRANTS: { key: string; names: string[]; fixed: [string, GrantH
   { key: 'feat.ritual', names: ['Lanzador de rituales', 'Ritual Caster'], fixed: [], pick: { lv: 1, ritual: true, count: 'pb', how: 'ritual', label: 'Ritual de nivel 1' } },
 ];
 /** Las dotes que dan conjuros que tiene (por su nombre, también si es un rasgo propio con ese nombre). */
-export function featGrantsOf(c: Pick<Character, 'feats' | 'customFeats'>) {
-  const have = [...c.feats, ...c.customFeats.map((f) => f.n)];
+export function featGrantsOf(c: Pick<Character, 'feats' | 'customFeats' | 'choices'>) {
+  const have = [...c.feats, ...grantedFeats(c), ...c.customFeats.map((f) => f.n)];
   return FEAT_GRANTS.flatMap((g) => { const n = have.find((f) => g.names.some((x) => norm(x) === norm(f))); return n ? [{ ...g, feat: n }] : []; });
 }
 
-export const hasMagicInitiate = (c: Pick<Character, 'feats'>) => c.feats.some((f) => /^iniciado en la magia|^magic initiate/i.test(f));
+export const hasMagicInitiate = (c: Pick<Character, 'feats' | 'choices'>) => [...c.feats, ...grantedFeats(c)].some((f) => /^iniciado en la magia|^magic initiate/i.test(f));
 
 /** Los conjuros que dan los rasgos de este personaje (con el id del conjuro en la lista). */
 export function grantedSpells(c: Character, list: { id: string; en?: string }[], mods: Record<Abil, number>): (Grant & { id: string; key: string })[] {

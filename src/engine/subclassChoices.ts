@@ -141,15 +141,34 @@ export function choiceOptions(def: ChoiceDef, src: SubclassText | null, data: Pl
 export function invocationOptions(options: ChoiceOption[], data: PlayerData | null, level: number, picked: string[]): ChoiceOption[] {
   const byName = new Map((data?.invocations || []).map((i) => [i.n, i]));
   return options.filter((o) => {
-    if (picked.includes(o.n)) return true;
+    if (picked.some((p) => invBase(p) === o.n)) return true;
     const i = byName.get(o.n);
-    return !!i && i.lv <= level && (!i.need || picked.some((p) => norm(p) === norm(i.need!)));
+    return !!i && i.lv <= level && (!i.need || picked.some((p) => norm(invBase(p)) === norm(i.need!)));
   });
 }
 
 /** Invocaciones elegidas por el brujo (a su nivel de brujo). */
 export const invocationsOf = (c: Pick<Character, 'choices'>) => c.choices?.['warlock.invocations'] || [];
-export const hasInvocation = (c: Pick<Character, 'choices'>, name: string) => invocationsOf(c).some((x) => norm(x) === norm(name));
+/**
+ * Las invocaciones repetibles se eligen más de una vez y cada vez lleva su opción: «Lecciones de los Primeros: Alerta»
+ * (una dote de origen distinta) o «Ráfaga agónica: Descarga sobrenatural» (un truco de brujo distinto). `invBase` es el nombre.
+ */
+export const invBase = (x: string) => x.split(': ')[0];
+/** Qué se elige en cada repetición de una invocación repetible. */
+export const REPEAT_KIND: Record<string, 'feat' | 'cantrip'> = { 'lecciones de los primeros': 'feat', 'rafaga agonica': 'cantrip', 'rafaga repelente': 'cantrip', 'lanza arcana': 'cantrip' };
+export const repeatKind = (name: string) => REPEAT_KIND[norm(invBase(name))] || null;
+export const hasInvocation = (c: Pick<Character, 'choices'>, name: string) => invocationsOf(c).some((x) => norm(invBase(x)) === norm(name));
+/** La opción de cada vez que se eligió una invocación repetible (vacía si aún no la ha elegido). */
+export const invocationParams = (c: Pick<Character, 'choices'>, name: string) => invocationsOf(c).filter((x) => norm(invBase(x)) === norm(name)).map((x) => x.slice(invBase(x).length + 2));
+/** ¿La invocación vale para este truco? Con opciones elegidas, solo para esos trucos; sin elegir ninguna (hojas antiguas), para todos. */
+export function invocationCovers(c: Pick<Character, 'choices'>, name: string, spellName: string): boolean {
+  const ps = invocationParams(c, name);
+  if (!ps.length) return false;
+  if (ps.every((p) => !p)) return true;
+  return ps.some((p) => p && norm(p) === norm(spellName));
+}
+/** Dotes de origen que dan las Lecciones de los Primeros. */
+export const grantedFeats = (c: Pick<Character, 'choices'>): string[] => invocationParams(c, 'Lecciones de los Primeros').filter(Boolean);
 
 /** Nivel de conjuro más alto que puede lanzar un lanzador completo de ese nivel. */
 export const fullCasterMaxSpell = (level: number) => Math.min(9, Math.ceil(Math.max(1, level) / 2));

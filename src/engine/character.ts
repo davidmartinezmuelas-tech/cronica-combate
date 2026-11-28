@@ -3,7 +3,7 @@ import { fxCond, liveEffects, type ActiveEffect, type SpellFx } from './spellEff
 import { classEffects, speciesResist, type ClassFx } from './classEffects';
 import { featEffects, mergeEffects, type FeatEffect } from './featEffects';
 import { featCatOf, splitFeatText } from './featText';
-import { choiceSkills, subclassCaster } from './subclassChoices';
+import { choiceSkills, grantedFeats, subclassCaster } from './subclassChoices';
 import { libReplaces, ownFeatures, type HbFx } from './homebrew';
 import { itemAbilities, itemEffects, type MagicItem } from './magicItems';
 import { norm, uid } from './util';
@@ -245,7 +245,7 @@ export function derive(c: Character, data: PlayerData | null): Derived {
   const abil = itemAbilities(Object.fromEntries(ABILS.map((a) => { const b = cfx.abil[a] || 0; const v = c.abil[a]; return [a, b ? Math.max(v, Math.min(25, v + b)) : v]; })) as Record<Abil, number>, ifx);
   const mods = Object.fromEntries(ABILS.map((a) => [a, mod(abil[a])])) as Record<Abil, number>;
   // dotes con efecto en los números (Tiro con arco, Duelo, Defensa, Alerta, Duro…)
-  const fx = featEffects([...c.feats, ...expandCustomFeats(c.customFeats).map((f) => f.n)]);
+  const fx = featEffects([...c.feats, ...grantedFeats(c), ...expandCustomFeats(c.customFeats).map((f) => f.n)]);
   const sum = (k: 'atkRanged' | 'dmgOneHand' | 'dmgThrown' | 'acArmor' | 'hpPerLevel' | 'hpFlat' | 'speed') => fx.reduce((t, f) => t + (f.e[k] || 0), 0);
   const featOf = (k: keyof (typeof fx)[number]['e']) => fx.filter((f) => f.e[k]).map((f) => f.n);
   const all = mergeEffects(fx);

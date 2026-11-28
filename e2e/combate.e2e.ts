@@ -1527,6 +1527,33 @@ test('escudo en la CA, castigos desde el arma e invocaciones del brujo', async (
   await expect(page.locator('.pc-features .card', { hasText: 'Ráfaga agónica' }).first()).toBeVisible();
 });
 
+test('invocaciones repetibles: Lecciones de los Primeros se elige varias veces, con una dote de origen distinta cada vez', async ({ page }) => {
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Vex');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Brujo' });
+  await page.getByLabel('Nivel', { exact: true }).fill('5');
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  const inv = page.locator('details.picker', { hasText: 'Invocaciones arcanas' });
+  await inv.locator(':scope > summary').click();
+  const lessons = inv.getByRole('button', { name: /^Lecciones de los Primeros/ });
+  await lessons.click();
+  await lessons.click();
+  await expect(inv.locator(':scope > summary')).toContainText('(2 de 5)');
+  await inv.getByLabel('Dote de Lecciones de los Primeros 1').selectOption('Alerta');
+  // una dote de origen distinta cada vez: la ya elegida no se ofrece en la otra
+  await expect(inv.getByLabel('Dote de Lecciones de los Primeros 2').locator('option', { hasText: /^Alerta$/ })).toHaveCount(0);
+  await inv.getByLabel('Dote de Lecciones de los Primeros 2').selectOption('Atacante salvaje');
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  await expect(page.locator('.pc-features .card', { hasText: 'Alerta' }).first()).toBeVisible();
+  await expect(page.locator('.pc-features .card', { hasText: 'Atacante salvaje' }).first()).toBeVisible();
+  // se pueden quitar
+  await page.getByRole('button', { name: 'Editar hoja' }).click();
+  await inv.locator(':scope > summary').click();
+  await inv.getByRole('button', { name: 'Quitar Lecciones de los Primeros 2' }).click();
+  await expect(inv.locator(':scope > summary')).toContainText('(1 de 5)');
+});
+
 test('rasgos con usos (Astucia mágica recupera espacios de pacto, Afinidad con la piedra) y pestañas de conjuros', async ({ page }) => {
   await page.goto('/#/jugador');
   await page.getByRole('button', { name: 'Nuevo personaje' }).click();
