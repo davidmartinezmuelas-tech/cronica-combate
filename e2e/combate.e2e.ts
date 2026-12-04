@@ -2890,6 +2890,29 @@ test('Amuleto de sangre: al pegar se marca su 2d10 necrótico en la ventana de d
   await expect(panel.getByRole('group', { name: 'Cargas de Amuleto de sangre: 2 de 3 disponibles' })).toBeVisible();
 });
 
+test('maestría con armas: solo las armas elegidas muestran su maestría y la quitan al cambiar', async ({ page }) => {
+  test.slow();
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Maestra');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Guerrero' });
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  await page.getByLabel('Arma para añadir').selectOption({ label: 'Hacha de batalla (1d8 cortante)' });
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  const row = page.locator('section[aria-label="Ataques"]').locator('.pc-attack', { hasText: 'Hacha de batalla' });
+  // sin elegirla no hay maestría
+  await expect(row.locator('.chip-tag')).toHaveCount(0);
+  const traits = page.locator('section[aria-label="Rasgos y dotes"]');
+  await traits.getByText(/^Maestría con armas \(0 de 3\)/).click();
+  const chip = traits.getByRole('button', { name: /^Hacha de batalla · Derribar/ });
+  await chip.click();
+  await expect(row.locator('.chip-tag')).toContainText(/Derribar · CD \d+ Con/);
+  await chip.click();
+  await expect(row.locator('.chip-tag')).toHaveCount(0);
+
+});
+
 test('biblioteca: traducir los objetos con el traductor del navegador (simulado)', async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { Translator: unknown }).Translator = { availability: async () => 'available', create: async () => ({ translate: async (t: string) => 'ES ' + t }) };

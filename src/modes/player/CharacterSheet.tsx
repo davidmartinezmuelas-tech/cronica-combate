@@ -45,6 +45,8 @@ import SpellRolls, { spellCastFor } from './SpellRolls';
 import LevelUp from './LevelUp';
 import RestSpells, { restSwapClasses } from './RestSpells';
 import SubclassChoices, { choiceRows, choiceSpells, resolveChoices } from './SubclassChoices';
+import WeaponMasteryPicker from './WeaponMasteryPicker';
+import { masteryOf } from '../../engine/weaponMastery';
 import { setDamageGate } from '../../store/damageGate';
 import DeathKnightPanel, { CHANNEL as DK_CHANNEL, isEbonBlade, LIGHT as DK_LIGHT, RUNE_KEY, RUNE_STRIKE, dkPassives, runicPowerReady, RunicPowerDialog } from './DeathKnightPanel';
 
@@ -466,6 +468,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
     const tags = [savage ? 'Atacante salvaje' : '', charge && melee ? 'Carga' : '', pierce && piercing ? 'Perforador' : '',
       rage && hit.str && rageDmg ? 'Furia' : '', frenzy && hit.str && rageDmg ? 'Frenesí (solo al primer objetivo)' : '', brutal && hit.str && brutalDice ? 'Golpe brutal' : '', sneak && hit.finesse && sneakDice ? 'Ataque furtivo' : '',
       ...onBuffs.map((b) => b.n), strike && strikeDice ? strikeName : '',
+      masteryOf(c, { name: weapon }, data) ? 'Maestría: ' + masteryOf(c, { name: weapon }, data) : '',
       useSmite ? smiteSpell!.n : '', useRunic ? 'Runic Power (Escarcha)' : '', useEld ? 'Castigo arcano' : '', ...picked.map((o) => o.n)].filter(Boolean);
     roll({ label: who + ' · ' + label, kind: 'damage', who, by: null, parts: ps, critBonus, tags });
     if (savage) setSavage(false);
@@ -964,6 +967,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
         {lib.loaded && missingClass && <p className="warn small" role="status" style={{ margin: 0 }}>La clase de este personaje no está en la biblioteca de este dispositivo, así que faltan sus rasgos y sus conjuros. Vuelve a cargar la biblioteca donde la creaste («Exportar biblioteca») o inicia sesión para traer tus creaciones.</p>}
         {lib.loaded && missingSubs.map((n) => <p key={n} className="warn small" role="status" style={{ margin: 0 }}>«{n}» no está en la biblioteca de este dispositivo: si la importaste de tu Manual del Jugador, vuelve a importarlo en «Biblioteca» (o carga una copia que incluya tu biblioteca) para tener sus rasgos y sus conjuros.</p>)}
         {views.map(({ v }, i) => <SubclassChoices key={i} c={v} data={data} lib={lib} set={set} restOnly />)}
+        {!readOnly && <WeaponMasteryPicker c={c} data={data} set={set} />}
         {!features.length && <p className="muted small" style={{ margin: 0 }}>Elige especie, clase y dotes en «Editar hoja» para ver aquí sus rasgos.</p>}
         {ftPieces[0].length > 0 && flow(ftParts, featBlock)}
       </section>
@@ -1258,14 +1262,18 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
         {!d.attacks.length && !d.unarmed && <p className="muted small" style={{ margin: 0 }}>Añade tus armas en «Editar hoja».</p>}
         <div className="pc-attacks">
         <div className="pc-att-head" aria-hidden="true"><span>Arma o truco</span><span>Ataque</span><span>Daño y tipo</span></div>
-        {d.attacks.map(({ w, atk, abil, parts, verParts, throwParts, offParts, poleParts, notes }) => (
+        {d.attacks.map(({ w, atk, abil, parts, verParts, throwParts, offParts, poleParts, notes }) => {
+          // la maestría solo cuenta con los tipos de arma elegidos
+          const mast = masteryOf(c, w, data);
+          const mastDc = 8 + d.mods[abil] + d.pb;
+          return (
           <div key={w.id} className="pc-attack">
             <span className="pc-attack-n">{w.name}
-              <InfoPop label={(w.props || []).length || w.mastery ? 'Propiedades' + (w.mastery ? ' y maestría' : '') : (w.kind === 'ranged' ? 'A distancia' : 'Cuerpo a cuerpo')} title={w.name}>
+              <InfoPop label={(w.props || []).length || mast ? 'Propiedades' + (mast ? ' y maestría' : '') : (w.kind === 'ranged' ? 'A distancia' : 'Cuerpo a cuerpo')} title={w.name}>
                 <p className="muted">{[w.kind === 'ranged' ? 'A distancia' : 'Cuerpo a cuerpo', w.range].filter(Boolean).join(' · ')}</p>
                 {(w.props || []).map((pr) => <p key={pr}><b>{pr}.</b> {weaponPropText(pr)}</p>)}
-                {w.mastery && <p><b>Maestría: {w.mastery}.</b> {masteryText(w.mastery)}</p>}
-              </InfoPop>{notes.length > 0 && <span className="pc-attack-feat small" title={notes.join(' · ')}>{notes.join(' · ')}</span>}
+                {mast && <p><b>Maestría: {mast}.</b> {masteryText(mast)}</p>}
+              </InfoPop>{mast && <span className="chip-tag" title={masteryText(mast)}>{mast}{norm(mast) === 'derribar' ? ' · CD ' + mastDc + ' Con' : ''}</span>}{notes.length > 0 && <span className="pc-attack-feat small" title={notes.join(' · ')}>{notes.join(' · ')}</span>}
               {d.fx.dmgOneHand != null && w.kind === 'melee' && !(w.props || []).some((p) => norm(p) === 'a dos manos') && (
                 <label className="check small pc-duel"><input type="checkbox" checked={w.duel !== false} onChange={(e) => set({ weapons: c.weapons.map((x) => (x.id === w.id ? { ...x, duel: e.target.checked } : x)) })} />A una mano, sin nada en la otra (Duelo)</label>
               )}
@@ -1277,6 +1285,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
               {throwParts.length > 0 && <button className="rollbtn dmg" onClick={() => dmgRoll(w.name + ': daño lanzada', throwParts, { melee: false, str: abil === 'str', finesse: true })}>Lanzada {partsLabel(throwParts)}</button>}
               {offParts.length > 0 && <button className="rollbtn dmg" title="Ataque extra de la propiedad «ligera» (acción adicional); el ataque se tira con «Ataque»" onClick={() => dmgRoll(w.name + ': ataque extra', offParts, { melee: w.kind === 'melee', str: abil === 'str', finesse: w.finesse || w.kind === 'ranged' })}>Acción adicional {partsLabel(offParts)}</button>}
               {poleParts.length > 0 && <button className="rollbtn dmg" title="Maestro en armas de asta: ataque con el otro extremo (acción adicional)" onClick={() => dmgRoll(w.name + ': otro extremo', poleParts, { melee: true, str: abil === 'str', finesse: false }, w.id)}>Otro extremo {partsLabel(poleParts)}</button>}
+              {norm(mast) === 'rozar' && d.mods[abil] > 0 && <button className="rollbtn dmg" title="Maestría Rozar: si fallas el ataque, infliges igualmente el modificador de característica" onClick={() => roll({ label: who + ' · ' + w.name + ': Rozar (al fallar)', kind: 'damage', who, by: null, parts: [{ expr: String(d.mods[abil]), type: w.type, src: w.name }], tags: ['Rozar'] })}>Rozar +{d.mods[abil]}</button>}
             </span>
             {(() => {
               // con tu característica de conjuros en lugar de Fuerza o Destreza
@@ -1306,7 +1315,8 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
               return rows;
             })()}
           </div>
-        ))}
+          );
+        })}
         {d.unarmed && (
           <div className="pc-attack">
             <span className="pc-attack-n">Ataque sin armas<span className="muted small">cuerpo a cuerpo</span><span className="pc-attack-feat small">{d.unarmed.notes.join(', ')}{d.unarmed.parts[0].reroll1 ? ' · repite los 1' : ''}</span></span>

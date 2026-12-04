@@ -16,6 +16,7 @@ import { featureRows } from './CharacterSheet';
 import { usePlayer } from '../../store/player';
 import { plainText, useSpells } from './spells';
 import SubclassChoices from './SubclassChoices';
+import WeaponMasteryPicker from './WeaponMasteryPicker';
 import PortraitField from '../../shared/PortraitField';
 import AbilityMethods, { BG_ASI_KEY, bgBonus } from './AbilityMethods';
 import { FxEditor } from './HomebrewPanel';
@@ -299,6 +300,7 @@ export default function CharacterEditor({ c }: { c: Character }) {
             {subValue === 'other' && <div className="field"><label htmlFor="ce-sub">Nombre de la subclase</label><input id="ce-sub" className="input" value={c.subclass} onChange={(e) => set({ subclass: e.target.value })} /></div>}
           </div>
           <SubclassChoices c={c} data={data} lib={lib} set={set} />
+          <WeaponMasteryPicker c={c} data={data} set={set} />
           {cls?.sub && !libSubs.length && <span className="muted small">El SRD solo incluye una subclase por clase ({cls.sub.n}). Las demás de tu libro puedes añadirlas en «Biblioteca»; si eliges otra, sus rasgos los añades abajo como rasgos propios.</span>}
           {/* multiclase: otras clases con su nivel y subclase; la primera (arriba) da las salvaciones y el dado de golpe completo del nivel 1 */}
           {multi.map((e, i) => {

@@ -14,14 +14,14 @@ const PROPS: Record<string, string> = {
 };
 
 const MASTERY: Record<string, string> = {
-  hender: 'Si impactas cuerpo a cuerpo, puedes hacer otro ataque con ella contra una segunda criatura a 5 pies o menos de la primera y dentro de tu alcance. Si impacta, recibe el daño del arma sin sumar tu modificador (salvo que sea negativo). Una vez por turno.',
+  hendir: 'Si impactas cuerpo a cuerpo, puedes hacer otro ataque con ella contra una segunda criatura a 5 pies o menos de la primera y dentro de tu alcance. Si impacta, recibe el daño del arma sin sumar tu modificador (salvo que sea negativo). Una vez por turno.',
   rozar: 'Si fallas el ataque, infliges igualmente tanto daño como el modificador de característica que usaste, del mismo tipo que el arma.',
   mella: 'El ataque extra de la propiedad Ligera puedes hacerlo dentro de la acción de Atacar, en vez de como acción adicional. Una vez por turno.',
   empujar: 'Si impactas, puedes empujar al objetivo hasta 10 pies en línea recta alejándolo de ti, si es de tamaño Grande o menor.',
   debilitar: 'Si impactas, el objetivo tiene desventaja en su siguiente tirada de ataque antes del inicio de tu siguiente turno.',
   ralentizar: 'Si impactas y causas daño, reduces su Velocidad en 10 pies hasta el inicio de tu siguiente turno (no se acumula).',
   derribar: 'Si impactas, el objetivo hace una salvación de Constitución (CD 8 + el modificador que usaste en el ataque + tu competencia); si falla, queda Derribado.',
-  acosar: 'Si impactas y causas daño, tienes ventaja en tu siguiente ataque contra esa criatura antes del final de tu siguiente turno.',
+  hostigar: 'Si impactas y causas daño, tienes ventaja en tu siguiente ataque contra esa criatura antes del final de tu siguiente turno.',
 };
 
 const base = (s: string) => strip(s.replace(/\(.*$/, ''));
