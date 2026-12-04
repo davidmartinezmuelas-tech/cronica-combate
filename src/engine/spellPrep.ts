@@ -1,6 +1,6 @@
 import type { PlayerData } from '../data/player';
 import { classEntries, pactSlots, type Character } from './character';
-import { subclassCaster } from './subclassChoices';
+import { orderFx, subclassCaster } from './subclassChoices';
 import { replacedFeatures } from './featureNames';
 import { norm } from './util';
 
@@ -38,6 +38,9 @@ export function classMaxSpell(caster: string, level: number): number {
 
 export function casterPreps(c: Character, data: PlayerData, spells: SpellLite[]): CasterPrep[] {
   const out: CasterPrep[] = [];
+  // Taumaturgo y Mago: un truco más (orden divina y orden primordial)
+  const order = orderFx(c, (id) => classEntries(c).some((x) => x.classId === id));
+  const addCantrip = (n: number | null, extra: number) => (n == null ? n : n + extra);
   for (const e of classEntries(c)) {
     const cls = data.classes.find((x) => x.id === e.classId);
     if (!cls) continue;
@@ -50,7 +53,7 @@ export function casterPreps(c: Character, data: PlayerData, spells: SpellLite[])
     out.push({
       id: listCls.id, n: cls.n, level: e.level, list,
       maxLv: classMaxSpell(sub ? sub.progression : cls.caster, e.level),
-      cantrips: sub ? sub.cantrips : at(cls.sc[cls.id + '.cantrips-known'], e.level),
+      cantrips: sub ? sub.cantrips : addCantrip(at(cls.sc[cls.id + '.cantrips-known'], e.level), order.cantrip[cls.id] || 0),
       prepared: sub ? sub.prepared : at(cls.sc[cls.id + '.max-prepared'], e.level),
     });
   }

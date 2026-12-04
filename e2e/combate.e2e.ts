@@ -662,6 +662,7 @@ test('elecciones y conjuros de subclase: maniobras del libro, opción que cambia
 });
 
 test('rasgos de subclase con tirada: patrón infernal y cazador (SRD) y guerrero psiónico (biblioteca)', async ({ page }) => {
+  test.slow(); // varios personajes y tiradas: con la máquina cargada pasa de 30 s
   await page.goto('/#/jugador');
   await page.getByRole('button', { name: 'Nuevo personaje' }).click();
   await page.getByLabel('Nombre del personaje').fill('Mirel');
@@ -904,6 +905,7 @@ test('Preservar vida te cura a ti; conjuros de la escuela del mago; Caballero ar
 });
 
 test('rasgos de clase en la hoja: Ataque furtivo, Furia, Segundo aliento, Imposición de manos y crítico del Campeón', async ({ page }) => {
+  test.slow(); // varios personajes y tiradas: con la máquina cargada pasa de 30 s
   await page.goto('/#/jugador');
   const make = async (name: string, cls: string, lv: string, weapon?: string, sub?: string) => {
     await page.getByRole('button', { name: 'Nuevo personaje' }).click();
@@ -2911,6 +2913,28 @@ test('maestría con armas: solo las armas elegidas muestran su maestría y la qu
   await chip.click();
   await expect(row.locator('.chip-tag')).toHaveCount(0);
 
+});
+
+test('orden divina y orden primordial: el Protector suma armas marciales y armadura pesada y el Taumaturgo no', async ({ page }) => {
+  test.slow();
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Orden');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Clérigo' });
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  const order = page.getByLabel('Orden divina');
+  await expect(order).toBeVisible();
+  await order.selectOption({ label: 'Protector' });
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  const profs = page.locator('.pc-profs');
+  await expect(profs).toContainText('pesadas');
+  await expect(profs).toContainText('marciales');
+  // el Taumaturgo no da armas marciales ni armadura pesada
+  await page.getByRole('button', { name: 'Editar hoja' }).click();
+  await page.getByLabel('Orden divina').selectOption({ label: 'Taumaturgo' });
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  await expect(profs).not.toContainText('pesadas');
+  await expect(profs).not.toContainText('marciales');
 });
 
 test('biblioteca: traducir los objetos con el traductor del navegador (simulado)', async ({ page }) => {

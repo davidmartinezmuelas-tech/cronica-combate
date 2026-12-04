@@ -3,7 +3,7 @@ import { fxCond, liveEffects, type ActiveEffect, type SpellFx } from './spellEff
 import { classEffects, speciesResist, type ClassFx } from './classEffects';
 import { featEffects, mergeEffects, type FeatEffect } from './featEffects';
 import { featCatOf, splitFeatText } from './featText';
-import { choiceSkills, grantedFeats, subclassCaster } from './subclassChoices';
+import { choiceSkills, grantedFeats, orderFx, subclassCaster } from './subclassChoices';
 import { libReplaces, ownFeatures, type HbFx } from './homebrew';
 import { itemAbilities, itemEffects, type MagicItem } from './magicItems';
 import { norm, uid } from './util';
@@ -284,6 +284,9 @@ export function derive(c: Character, data: PlayerData | null): Derived {
     return [k, { bonus: mods[ab] + (prof ? pb * (exp ? 2 : 1) : half) + ifx.checks, prof, exp, abil: ab, ...(adv ? { adv } : {}), ...(prof && cfx.reliable ? { min10: true } : {}) }];
   })) as Derived['skills'];
   for (const e of effects) for (const [k, v] of Object.entries(e.fx.skills || {})) if (skills[k]) skills[k] = { ...skills[k], bonus: skills[k].bonus + v };
+  // Orden divina (Taumaturgo) y orden primordial (Mago): Sabiduría (mínimo +1) en Arcanos y Religión o Naturaleza
+  const order = orderFx(c, (id) => lvOf(id) > 0);
+  for (const k of order.skills) if (skills[k]) skills[k] = { ...skills[k], bonus: skills[k].bonus + Math.max(1, mods.wis) };
 
   // CA: armadura (con el límite de Destreza), defensa sin armadura del bárbaro o del monje, o 10 + Destreza
   let ac = 10 + mods.dex;
@@ -363,6 +366,13 @@ export function derive(c: Character, data: PlayerData | null): Derived {
   const slots = slotCasters.length > 1 ? (casterLevel > 0 ? FULL_SLOTS[Math.min(20, casterLevel) - 1].slice() : []) : slotCasters.length === 1 ? spellSlots(slotCasters[0].kind as ClassData['caster'] | 'third', slotCasters[0].e.level) : [];
 
   const radiant = lvOf('paladin') >= 11 && !libReplaces(entries, 'Golpes radiantes');
+  // Protector y Guardián: competencia con las armas marciales (el arma se reconoce por su nombre, aunque lleve algo más)
+  const orderMartial = (name: string) => {
+    if (!order.martial) return false;
+    const n = norm(name);
+    const k = (data?.weapons || []).filter((x) => n === norm(x.n) || n.startsWith(norm(x.n) + ' ')).sort((p, q) => q.n.length - p.n.length)[0];
+    return k?.cat === 'mar';
+  };
   const attacks = c.weapons.map((w) => {
     const ab = weaponAbil(w, mods);
     const props = w.props || [];
@@ -401,7 +411,7 @@ export function derive(c: Character, data: PlayerData | null): Derived {
     // Maestro en armas de asta: bastón, lanza o arma con «gran alcance» y «pesada»
     const poleOk = all.pole && w.kind === 'melee' && (/^(baston|lanza)( |$)/.test(norm(w.name)) || ((has('gran alcance') || has('alcance')) && has('pesada')));
     return {
-      w, abil: ab, atk: mods[ab] + (w.prof ? pb : 0) + wb + atkFeat, dmg, ver, notes,
+      w, abil: ab, atk: mods[ab] + (w.prof || orderMartial(w.name) ? pb : 0) + wb + atkFeat, dmg, ver, notes,
       offParts: offOk ? [{ expr: withBonus(w.dmg, offMod + wb), type: w.type }, ...extra] : [],
       poleParts: poleOk ? [{ expr: withBonus('1d4', mods[ab] + wb), type: 'contundente' }] : [],
       parts: [main(dmg, twoHanded), ...extra], verParts: ver ? [main(ver, true), ...extra] : [],

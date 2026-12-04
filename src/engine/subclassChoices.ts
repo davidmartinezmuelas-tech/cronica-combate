@@ -53,6 +53,8 @@ export const CHOICES: ChoiceDef[] = [
     from: { spells: { classes: ['wizard'], school, minLevel: 1 } },
   })),
   { id: 'lore.discoveries', cls: 'bard', subs: ['Colegio del conocimiento', 'Colegio del Saber', 'College of Lore'], label: 'Descubrimientos mágicos', at: { 6: 2 }, prepared: true, from: { spells: { classes: ['cleric', 'druid', 'wizard'], minLevel: 0 } } },
+  { id: 'cleric.order', cls: 'cleric', subs: [], label: 'Orden divina', at: { 1: 1 }, from: { list: ['Protector', 'Taumaturgo'] } },
+  { id: 'druid.order', cls: 'druid', subs: [], label: 'Orden primordial', at: { 1: 1 }, from: { list: ['Mago', 'Guardián'] } },
   { id: 'cleric.blessed', cls: 'cleric', subs: [], label: 'Golpes benditos', at: { 7: 1 }, from: { list: ['Golpe divino', 'Lanzamiento de conjuros potente'] } },
   { id: 'druid.fury', cls: 'druid', subs: [], label: 'Furia elemental', at: { 7: 1 }, from: { list: ['Golpe primordial', 'Lanzamiento de conjuros potente'] } },
   { id: 'warlock.invocations', cls: 'warlock', subs: [], label: 'Invocaciones arcanas', at: { 1: 1, 2: 3, 5: 5, 7: 6, 9: 7, 12: 8, 15: 9, 18: 10 }, from: { invocations: true } },
@@ -208,6 +210,23 @@ export function subclassCaster(c: Pick<Character, 'classId' | 'subclass' | 'leve
 /** Habilidades con competencia que dan las elecciones de su subclase (claves de habilidad). */
 export function choiceSkills(c: Character): string[] {
   return [...activeChoices(c).filter((d) => 'skills' in d.from).flatMap((d) => (c.choices?.[d.id] || []).slice(0, choiceCount(d, c.level))), ...skilledSkills(c)];
+}
+
+/**
+ * Orden divina (clérigo) y orden primordial (druida), de nivel 1 (2024). Protector y Guardián: armas marciales y
+ * entrenamiento con armadura pesada o intermedia. Taumaturgo y Mago: un truco más de la lista de la clase y, en
+ * Arcanos y Religión (o Naturaleza), un bonificador igual a Sabiduría (mínimo +1).
+ */
+export interface OrderFx { martial: boolean; armor: ('med' | 'hvy')[]; cantrip: Record<string, number>; skills: string[]; notes: string[] }
+export function orderFx(c: Pick<Character, 'choices'>, has: (cls: string) => boolean): OrderFx {
+  const out: OrderFx = { martial: false, armor: [], cantrip: {}, skills: [], notes: [] };
+  const pick = (cls: 'cleric' | 'druid') => (has(cls) ? norm(c.choices?.[cls + '.order']?.[0]) : '');
+  const cl = pick('cleric'), dr = pick('druid');
+  if (cl === 'protector') { out.martial = true; out.armor.push('hvy'); out.notes.push('Orden divina (Protector)'); }
+  if (cl === 'taumaturgo') { out.cantrip.cleric = 1; out.skills.push('arc', 'rel'); out.notes.push('Orden divina (Taumaturgo)'); }
+  if (dr === 'guardian') { out.martial = true; out.armor.push('med'); out.notes.push('Orden primordial (Guardián)'); }
+  if (dr === 'mago') { out.cantrip.druid = 1; out.skills.push('arc', 'nat'); out.notes.push('Orden primordial (Mago)'); }
+  return out;
 }
 
 /** Elecciones de la dote Hábil (repetible): hasta tres habilidades o herramientas cada vez; las claves de habilidad dan competencia. */
