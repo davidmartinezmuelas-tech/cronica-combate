@@ -414,7 +414,8 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
     return () => setDamageGate(null);
   });
   // daños extra al impactar de los rasgos de clase y subclase (Furia divina, Golpe psiónico…): casillas en la ventana de daño del arma
-  const hitOpts = views.flatMap(({ v, dv }) => hitOptions(v, dv, lib, rage));
+  // (con varias clases los objetos salen en cada vista: una sola vez cada uno)
+  const hitOpts = views.flatMap(({ v, dv }) => hitOptions(v, dv, lib, rage)).filter((o, i, all) => all.findIndex((x) => x.key === o.key) === i);
   const smitePendingMelee = !!smitePending && (smitePending.hit.melee || !!smitePending.hit.thrownMelee);
   const hitFor = (armKey?: string) => hitOpts.filter((o) => !o.unarmed || armKey === 'ua');
   const dmgRoll = (label: string, parts: RollPart[], hit: Hit, armKey?: string) => {

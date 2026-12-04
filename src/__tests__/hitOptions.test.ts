@@ -41,3 +41,19 @@ describe('extras al impactar de las subclases (casillas en la ventana de daño d
     expect(opts({ classId: 'ranger', subclass: 'Demon Hunter', level: 7 })[0]).toMatchObject({ src: 'Chaos Strike', expr: '1d8', type: 'fuego' });
   });
 });
+
+describe('objetos mágicos con daño extra al impactar', () => {
+  const amulet = (over: Record<string, unknown> = {}) => ({ id: 'a1', n: 'Amuleto de sangre', kind: 'wondrous', rarity: 'raro', attune: true, attuned: true, worn: true, d: '', mods: [], charges: { max: 3, per: 'lr' }, onHit: { dice: '2d10', type: 'necrótico', cost: 1 }, ...over }) as never;
+  it('sale como casilla mientras esté en vigor, con su dado y tipo, y gasta sus cargas', () => {
+    const [o] = opts({ classId: 'fighter', magicItems: [amulet()] });
+    expect(o).toMatchObject({ n: 'Amuleto de sangre', expr: '2d10', type: 'necrótico', why: '', unarmed: false });
+    expect(o.pay({})).toEqual({ 'item.a1': 1 });
+    expect(opts({ classId: 'fighter', magicItems: [amulet({ attuned: false })] })).toEqual([]);
+    expect(opts({ classId: 'fighter', magicItems: [amulet({ worn: false })] })).toEqual([]);
+  });
+  it('sin cargas queda desactivado y el gasto no pasa del máximo', () => {
+    const [o] = opts({ classId: 'fighter', magicItems: [amulet()], uses: { 'item.a1': 3 } });
+    expect(o.why).toBe('sin cargas');
+    expect(o.pay({ 'item.a1': 3 })).toEqual({ 'item.a1': 3 });
+  });
+});

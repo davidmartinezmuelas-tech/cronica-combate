@@ -41,6 +41,7 @@ export interface MagicItem {
   pick?: ItemPick; // objeto con variantes (Cinturón de fuerza de gigante, Anillo de resistencia): se elige cuál es al añadirlo
   book?: boolean; // viene del libro del usuario (biblioteca): su texto no sale del dispositivo
   spells?: { id: string; cost: number }[]; // conjuros que lanza el objeto: cada lanzamiento gasta `cost` cargas
+  onHit?: { dice: string; type?: string; cost: number }; // daño extra al impactar que se marca en la ventana de daño del arma: gasta `cost` cargas
 }
 
 /** Objeto de la biblioteca (importado del libro del usuario): la plantilla de un objeto, sin estar puesto ni sintonizado. */
@@ -144,7 +145,7 @@ export const ITEM_PRESETS: Omit<MagicItem, 'id' | 'worn' | 'attuned'>[] = [
   { n: 'Varita del mago de guerra +1', kind: 'staff', rarity: 'poco común', attune: true, d: '+1 a las tiradas de ataque de tus conjuros.', mods: [{ k: 'spellAtk', v: 1 }] },
   { n: 'Cetro del guardián del pacto +1', kind: 'staff', rarity: 'poco común', attune: true, d: '+1 a las tiradas de ataque y a la CD de tus conjuros.', mods: [{ k: 'spellAtk', v: 1 }, { k: 'spellDc', v: 1 }] },
   { n: 'Anillo de resistencia', kind: 'ring', rarity: 'raro', attune: true, d: 'Resistencia a un tipo de daño (elige cuál).', mods: [{ k: 'resist', type: 'fuego' }] },
-  { n: 'Amuleto de sangre', kind: 'wondrous', rarity: 'raro', attune: true, d: 'Tiene 3 cargas y recupera 1d3 cargas al amanecer (aquí se recuperan las 3: ajusta a mano). Cuando hagas daño a una criatura, puedes gastar 1 carga para infligirle 2d10 de daño necrótico adicional y obligarla a una salvación de Constitución CD 15. Si falla, gana 1 nivel de Agotamiento.', mods: [], charges: { max: 3, per: 'lr' }, roll: '2d10' },
+  { n: 'Amuleto de sangre', kind: 'wondrous', rarity: 'raro', attune: true, d: 'Tiene 3 cargas y recupera 1d3 cargas al amanecer (aquí se recuperan las 3: ajusta a mano). Cuando hagas daño a una criatura, puedes gastar 1 carga para infligirle 2d10 de daño necrótico adicional y obligarla a una salvación de Constitución CD 15. Si falla, gana 1 nivel de Agotamiento. Se marca en la ventana de daño del arma, en la misma tirada (en un crítico se doblan los dados).', mods: [], charges: { max: 3, per: 'lr' }, onHit: { dice: '2d10', type: 'necrótico', cost: 1 } },
   { n: 'Botas de elfo', kind: 'wondrous', rarity: 'poco común', attune: false, d: 'Tus pasos no hacen ruido. Aquí no cambia números.', mods: [] },
   { n: 'Poción de curación', kind: 'potion', rarity: 'común', attune: false, d: 'Recuperas 2d4+2 puntos de golpe al beberla.', mods: [], charges: { max: 1, per: '' }, roll: '2d4+2' },
   { n: 'Poción de curación mayor', kind: 'potion', rarity: 'poco común', attune: false, d: 'Recuperas 4d4+4 puntos de golpe al beberla.', mods: [], charges: { max: 1, per: '' }, roll: '4d4+4' },

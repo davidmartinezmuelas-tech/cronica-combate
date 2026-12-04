@@ -2860,6 +2860,36 @@ test('biblioteca: los objetos importados salen en los ejemplos del panel de obje
   await expect(panel).toContainText('Brazal de prueba');
 });
 
+test('Amuleto de sangre: al pegar se marca su 2d10 necrótico en la ventana de daño del arma y gasta una carga', async ({ page }) => {
+  test.slow();
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Sangre');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Guerrero' });
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  await page.getByLabel('Arma para añadir').selectOption({ label: 'Espada larga (1d8 cortante)' });
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  const panel = page.getByRole('region', { name: 'Objetos mágicos' });
+  await panel.getByRole('button', { name: '+ Objeto' }).click();
+  await page.getByLabel('Partir de un objeto').selectOption({ label: 'Amuleto de sangre' });
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await panel.getByLabel('Sintonizado: Amuleto de sangre').check();
+  const sword = page.locator('section[aria-label="Ataques"]').locator('.pc-attack', { hasText: 'Espada larga' });
+  await sword.locator('.rollbtn.dmg').first().click();
+  const dlg = page.getByRole('dialog', { name: /^Daño/ });
+  const box = dlg.getByLabel(/Amuleto de sangre: \+2d10 necrótico/);
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await dlg.getByRole('button', { name: /^Solo el arma y los extras marcados/ }).click();
+  await expect(page.locator('.plaque-rows')).toContainText('Amuleto de sangre', { timeout: 15000 });
+  // gastó 1 de las 3 cargas y la siguiente tirada sigue ofreciéndolo (sin marcar por defecto)
+  await sword.locator('.rollbtn.dmg').first().click();
+  await expect(dlg.getByLabel(/Amuleto de sangre: \+2d10 necrótico/)).toBeEnabled();
+  await expect(dlg.getByLabel(/Amuleto de sangre: \+2d10 necrótico/)).not.toBeChecked();
+  await expect(panel.getByRole('group', { name: 'Cargas de Amuleto de sangre: 2 de 3 disponibles' })).toBeVisible();
+});
+
 test('biblioteca: traducir los objetos con el traductor del navegador (simulado)', async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { Translator: unknown }).Translator = { availability: async () => 'available', create: async () => ({ translate: async (t: string) => 'ES ' + t }) };

@@ -26,6 +26,7 @@ function ItemForm({ item, isNew, lib, weapons, spells, onSave, onClose }: { item
   const badRoll = !!it.roll && !validDice(it.roll);
   const wmod = it.mods.some((m) => m.k === 'wBonus' || m.k === 'wExtra');
   const badExtra = it.mods.some((m) => m.k === 'wExtra' && (!m.dice || !validDice(m.dice)));
+  const badHit = !!it.charges && !!it.onHit && !validDice(it.onHit.dice);
   const spellSet = (i: number, patch: Partial<{ id: string; cost: number }>) => setIt({ ...it, spells: (it.spells || []).map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   return (
     <InfoDialog title={item.n ? 'Editar ' + item.n : 'Objeto mágico'} onClose={onClose}>
@@ -107,10 +108,24 @@ function ItemForm({ item, isNew, lib, weapons, spells, onSave, onClose }: { item
             </div>
           ))}
           <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setIt({ ...it, spells: [...(it.spells || []), { id: '', cost: 1 }] })}>+ Conjuro</button>
+          <span className="muted small">Daño extra al impactar: sale como casilla en la ventana de daño del arma, en la misma tirada (se dobla en un crítico), y gasta las cargas.</span>
+          {it.onHit ? (
+            <div className="row3">
+              <div className="field"><label htmlFor="mi-oh">Daño extra</label>
+                <input id="mi-oh" className="input" value={it.onHit.dice} placeholder="2d10" aria-invalid={badHit} onChange={(e) => setIt({ ...it, onHit: { ...it.onHit!, dice: e.target.value } })} /></div>
+              <div className="field"><label htmlFor="mi-ot">Tipo de daño</label>
+                <select id="mi-ot" className="input" value={it.onHit.type || ''} onChange={(e) => setIt({ ...it, onHit: { ...it.onHit!, type: e.target.value } })}>
+                  <option value="">Como el arma</option>{DMG_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
+              <div className="field"><label htmlFor="mi-oc">Cargas que gasta</label>
+                <input id="mi-oc" type="number" min={1} className="input" value={it.onHit.cost} onChange={(e) => setIt({ ...it, onHit: { ...it.onHit!, cost: Math.max(1, parseInt(e.target.value, 10) || 1) } })} /></div>
+              <button className="btn small ghost" aria-label="Quitar daño extra al impactar" onClick={() => setIt({ ...it, onHit: undefined })}>Quitar</button>
+            </div>
+          ) : <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setIt({ ...it, onHit: { dice: '1d6', type: 'necrótico', cost: 1 } })}>+ Daño extra al impactar</button>}
+          {badHit && <span className="warn small">El daño extra necesita dados (2d10).</span>}
         </>}
       </fieldset>
       <div className="rollrow">
-        <button className="btn small primary" disabled={!it.n.trim() || badRoll || badExtra || (!!it.pick && it.pick.sel == null)} onClick={() => onSave({ ...it, pick: undefined, n: it.n.trim(), roll: it.charges && it.roll?.trim() ? it.roll.trim() : undefined, spells: it.charges && it.spells?.some((s) => s.id) ? it.spells.filter((s) => s.id) : undefined, weapon: wmod ? it.weapon : undefined })}>Guardar</button>
+        <button className="btn small primary" disabled={!it.n.trim() || badRoll || badExtra || badHit || (!!it.pick && it.pick.sel == null)} onClick={() => onSave({ ...it, pick: undefined, n: it.n.trim(), roll: it.charges && it.roll?.trim() ? it.roll.trim() : undefined, spells: it.charges && it.spells?.some((s) => s.id) ? it.spells.filter((s) => s.id) : undefined, weapon: wmod ? it.weapon : undefined, onHit: it.charges && it.onHit?.dice.trim() ? { ...it.onHit, dice: it.onHit.dice.trim() } : undefined })}>Guardar</button>
         <button className="btn small ghost" onClick={onClose}>Cancelar</button>
       </div>
     </InfoDialog>

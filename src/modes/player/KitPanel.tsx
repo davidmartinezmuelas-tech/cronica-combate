@@ -3,6 +3,7 @@ import type { Abil } from '../../data/player';
 import { fmt, rollDie, sgn } from '../../engine/dice';
 import { usesMax, type Character, type Derived } from '../../engine/character';
 import { firstSentence } from '../../engine/actionKind';
+import { isActive, itemKey } from '../../engine/magicItems';
 import { activeKits, atLevel, KITS, resourceMax, resourcePer, type KitAction, type SubclassKit } from '../../engine/subclassActions';
 import { optionItems, subclassText, type SubclassText } from '../../engine/subclassChoices';
 import { norm } from '../../engine/util';
@@ -72,6 +73,15 @@ export function hitOptions(c: Character, d: Derived, lib: LibraryData, rage: boo
       }
       out.push({ key: kit.id + ':' + a.n[0], n: name, src: h.src || name, expr: base + (plus ? sgn(plus) : ''), type: h.type, unarmed: !!h.unarmed, why, pay });
     }
+  }
+  // objetos mágicos en vigor con daño extra al impactar (Amuleto de sangre): cada uno gasta sus cargas
+  for (const it of c.magicItems || []) {
+    const h = it.onHit;
+    if (!h || !it.charges || !isActive(it)) continue;
+    const key = itemKey(it);
+    const cost = Math.max(1, h.cost || 1);
+    const left = it.charges.max - Math.min(it.charges.max, c.uses[key] || 0);
+    out.push({ key: 'item:' + it.id, n: it.n, src: it.n, expr: h.dice, type: h.type || undefined, unarmed: false, why: left < cost ? 'sin cargas' : '', pay: (u) => ({ ...u, [key]: Math.min(it.charges!.max, (u[key] || 0) + cost) }) });
   }
   return out;
 }
