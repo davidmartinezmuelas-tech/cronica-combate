@@ -2983,6 +2983,27 @@ test('subir de nivel: el bárbaro a nivel 3 elige la habilidad extra del Conocim
   await expect(page.locator('.pc-skill', { hasText: 'Supervivencia' }).getByLabel('Competente')).toBeVisible();
 });
 
+test('Arcano místico: el brujo de nivel 11 elige su conjuro de nivel 6 y lo lanza sin espacio una vez por descanso largo', async ({ page }) => {
+  test.slow();
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Arcana');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Brujo' });
+  await page.getByLabel('Nivel', { exact: true }).fill('11');
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  await page.locator('summary', { hasText: 'Arcano místico (nivel 6)' }).click();
+  const input = page.getByLabel('Buscar en Arcano místico (nivel 6)');
+  await expect(input).toBeVisible();
+  await input.locator('xpath=following::button[starts-with(normalize-space(.), "+")][1]').click();
+  await expect(page.getByText('Ya tienes los 1. Quita uno para cambiarlo.')).toBeVisible();
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  const sp = page.locator('section[aria-label="Conjuros"]');
+  // sale en su bloque de nivel 6, marcado como conjuro sin espacio (el brujo solo tiene espacios hasta nivel 5)
+  const six = sp.getByRole('group', { name: 'Conjuros de nivel 6' });
+  await expect(six).toBeVisible();
+  await expect(six).toContainText('sin espacio');
+});
+
 test('biblioteca: traducir los objetos con el traductor del navegador (simulado)', async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { Translator: unknown }).Translator = { availability: async () => 'available', create: async () => ({ translate: async (t: string) => 'ES ' + t }) };

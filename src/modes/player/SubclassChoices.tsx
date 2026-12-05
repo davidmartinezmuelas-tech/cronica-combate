@@ -30,7 +30,7 @@ export function resolveChoices(c: Character, data: PlayerData | null, lib: Libra
 
 /** Conjuros elegidos por la subclase (van a la lista de conjuros de la hoja), con si siempre están preparados. */
 export function choiceSpells(c: Character): { id: string; prepared: boolean }[] {
-  return activeChoices(c).filter((d) => 'spells' in d.from).flatMap((d) => (c.choices?.[d.id] || []).slice(0, choiceCount(d, c.level)).map((id) => ({ id, prepared: !!d.prepared })));
+  return activeChoices(c).filter((d) => 'spells' in d.from && !d.grant).flatMap((d) => (c.choices?.[d.id] || []).slice(0, choiceCount(d, c.level)).map((id) => ({ id, prepared: !!d.prepared })));
 }
 
 /** Filas para «Rasgos y dotes» de la hoja: cada opción elegida con su texto (los conjuros van a «Conjuros»). */
@@ -142,7 +142,7 @@ export default function SubclassChoices({ c, data, lib, set, restOnly = false }:
         }
         if ('spells' in def.from) {
           if (!spellIdx.loaded) return <p key={def.id} className="muted small" style={{ margin: 0 }}>Cargando conjuros…</p>;
-          return <SpellChoice key={def.id} {...r} title={title + (def.prepared ? ' · siempre preparados' : '')} setPicked={(v) => setPicked(def.id, v)} />;
+          return <SpellChoice key={def.id} {...r} title={title + (def.prepared ? ' · siempre preparados' : def.grant ? ' · 1 vez por descanso largo, sin espacio' : '')} setPicked={(v) => setPicked(def.id, v)} />;
         }
         if (!options.length) {
           return <p key={def.id} className="muted small" style={{ margin: 0 }}><b>{def.label}</b>: las opciones salen del rasgo de tu libro. Importa (o vuelve a importar) el Manual del Jugador en «Biblioteca» para elegirlas aquí.</p>;

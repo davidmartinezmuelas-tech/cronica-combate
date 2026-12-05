@@ -20,7 +20,7 @@ export type ChoiceFrom =
   | { section: string } // un apartado de opciones del libro («Opciones de maniobras»)
   | { text: true } // texto libre
   | { invocations: true } // invocaciones sobrenaturales del brujo (SRD), con su nivel y la invocación que exigen
-  | { spells: { classes: string[]; school?: string; minLevel: number } }; // conjuros de esas listas (y escuela), hasta el nivel que puede lanzar
+  | { spells: { classes: string[]; school?: string; minLevel: number; maxLevel?: number } }; // conjuros de esas listas (y escuela), hasta el nivel que puede lanzar
 
 export interface ChoiceDef {
   id: string;
@@ -32,6 +32,7 @@ export interface ChoiceDef {
   from: ChoiceFrom;
   res?: DiceResource; // las opciones gastan dados de este recurso y se tiran desde la hoja
   prepared?: boolean; // conjuros elegidos que siempre tiene preparados (si no, gratis en su libro de conjuros)
+  grant?: boolean; // conjuros que da un rasgo (Arcano místico): no van a la lista de la clase, se lanzan sin espacio desde «Conjuros»
 }
 
 const DAMAGE = DMG_TYPES;
@@ -53,6 +54,10 @@ export const CHOICES: ChoiceDef[] = [
     from: { spells: { classes: ['wizard'], school, minLevel: 1 } },
   })),
   { id: 'lore.discoveries', cls: 'bard', subs: ['Colegio del conocimiento', 'Colegio del Saber', 'College of Lore'], label: 'Descubrimientos mágicos', at: { 6: 2 }, prepared: true, from: { spells: { classes: ['cleric', 'druid', 'wizard'], minLevel: 0 } } },
+  ...([[6, 11], [7, 13], [8, 15], [9, 17]] as const).map(([lv, at]): ChoiceDef => ({
+    id: 'warlock.arcanum' + lv, cls: 'warlock', subs: [], label: 'Arcano místico (nivel ' + lv + ')', at: { [at]: 1 }, grant: true,
+    from: { spells: { classes: ['warlock'], minLevel: lv, maxLevel: lv } },
+  })),
   { id: 'cleric.order', cls: 'cleric', subs: [], label: 'Orden divina', at: { 1: 1 }, from: { list: ['Protector', 'Taumaturgo'] } },
   { id: 'druid.order', cls: 'druid', subs: [], label: 'Orden primordial', at: { 1: 1 }, from: { list: ['Mago', 'Guardián'] } },
   { id: 'cleric.blessed', cls: 'cleric', subs: [], label: 'Golpes benditos', at: { 7: 1 }, from: { list: ['Golpe divino', 'Lanzamiento de conjuros potente'] } },
@@ -176,11 +181,11 @@ export const grantedFeats = (c: Pick<Character, 'choices'>): string[] => invocat
 export const fullCasterMaxSpell = (level: number) => Math.min(9, Math.ceil(Math.max(1, level) / 2));
 
 /** Conjuros entre los que se elige: de esas listas de clase (SRD y biblioteca), escuela y nivel que puede lanzar. */
-export function spellOptions(from: { classes: string[]; school?: string; minLevel: number }, level: number, data: PlayerData | null, spells: { id: string; n: string; l?: number; esc?: string; classes?: string[] }[]): ChoiceOption[] {
+export function spellOptions(from: { classes: string[]; school?: string; minLevel: number; maxLevel?: number }, level: number, data: PlayerData | null, spells: { id: string; n: string; l?: number; esc?: string; classes?: string[] }[]): ChoiceOption[] {
   const ids = new Set(from.classes.flatMap((k) => data?.classes.find((x) => x.id === k)?.spells || []));
   const max = fullCasterMaxSpell(level);
   return spells
-    .filter((s) => (ids.has(s.id) || s.classes?.some((k) => from.classes.includes(k))) && (s.l || 0) >= from.minLevel && (s.l || 0) <= max && (!from.school || norm(s.esc || '').startsWith(from.school)))
+    .filter((s) => (ids.has(s.id) || s.classes?.some((k) => from.classes.includes(k))) && (s.l || 0) >= from.minLevel && (s.l || 0) <= Math.min(max, from.maxLevel ?? 9) && (!from.school || norm(s.esc || '').startsWith(from.school)))
     .sort((a, b) => (a.l || 0) - (b.l || 0) || a.n.localeCompare(b.n, 'es'))
     .map((s) => ({ n: s.id, d: s.n + (s.l ? ' (' + s.l + ')' : ' (truco)') }));
 }

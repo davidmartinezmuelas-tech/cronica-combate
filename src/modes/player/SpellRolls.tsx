@@ -90,7 +90,7 @@ export default function SpellRolls({ c, d, s, set, grant, marks = [] }: { c: Cha
     const conds = s.c ? withConc(c.conds, s.n) : c.conds;
     const patch: Partial<Character> = { conds };
     const castLv = free ? Math.max(1, base) : lv;
-    if (free) { if (freeMax !== Infinity) patch.uses = { ...c.uses, [grant!.charge?.key || grant!.key]: freeUsed + freeCost }; }
+    if (free) { if (freeMax !== Infinity) patch.uses = { ...c.uses, [grant!.charge?.key || grant!.key]: freeUsed + freeCost, ...(grant!.also ? { [grant!.also]: (c.uses[grant!.also] || 0) + 1 } : {}) }; }
     else if (usePact) patch.pactUsed = c.pactUsed + 1;
     else { const u = c.slotsUsed.slice(); u[lv - 1] = (u[lv - 1] || 0) + 1; patch.slotsUsed = u; }
     if (onMe && fx && !grant?.noFx) {

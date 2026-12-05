@@ -19,6 +19,7 @@ export interface Grant {
   max?: boolean; // Vigor infernal: los PG temporales al máximo, sin tirar
   charge?: { key: string; cost: number; max: number }; // objeto mágico: cada lanzamiento gasta `cost` de sus cargas
   noFx?: boolean; // su efecto ya está en la hoja (Armadura de sombras)
+  also?: string; // al lanzarlo sin espacio, gasta también un uso de este rasgo de la hoja (Arcano místico)
 }
 
 const INVOCATIONS: [string, Omit<Grant, 'src'>][] = [
@@ -81,6 +82,8 @@ export const hasMagicInitiate = (c: Pick<Character, 'feats' | 'choices'>) => [..
 export function grantedSpells(c: Character, list: { id: string; en?: string }[], mods: Record<Abil, number>): (Grant & { id: string; key: string })[] {
   const out: Grant[] = [];
   if (classLevel(c, 'warlock')) for (const [n, g] of INVOCATIONS) if (hasInvocation(c, n)) out.push({ ...g, src: n, abil: 'cha' });
+  // Arcano místico (brujo 11, 13, 15 y 17): un conjuro de nivel 6, 7, 8 y 9 que se lanza una vez por descanso largo sin espacio
+  if (classLevel(c, 'warlock')) for (const lv of [6, 7, 8, 9]) { const id = c.choices?.['warlock.arcanum' + lv]?.[0]; if (id) out.push({ en: '#' + id, how: 'lr', src: 'Arcano místico', abil: 'cha', also: 'Arcano místico' }); }
   // Pacto del tomo: tres trucos y dos rituales de nivel 1 de cualquier clase, que cuentan como de brujo (Carisma)
   const tome = c.choices?.[TOME_KEY];
   if (classLevel(c, 'warlock') && hasInvocation(c, 'Pacto del tomo') && tome?.length) {
