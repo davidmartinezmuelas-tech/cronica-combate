@@ -58,6 +58,11 @@ export const CHOICES: ChoiceDef[] = [
     id: 'warlock.arcanum' + lv, cls: 'warlock', subs: [], label: 'Arcano místico (nivel ' + lv + ')', at: { [at]: 1 }, grant: true,
     from: { spells: { classes: ['warlock'], minLevel: lv, maxLevel: lv } },
   })),
+  // Maestría de conjuros (mago 18), Conjuros característicos (mago 20) e Intervención divina (clérigo 10): conjuros que se lanzan sin espacio
+  { id: 'wizard.mastery1', cls: 'wizard', subs: [], label: 'Maestría de conjuros: nivel 1 (de tiempo de lanzamiento una acción)', at: { 18: 1 }, grant: true, from: { spells: { classes: ['wizard'], minLevel: 1, maxLevel: 1 } } },
+  { id: 'wizard.mastery2', cls: 'wizard', subs: [], label: 'Maestría de conjuros: nivel 2 (de tiempo de lanzamiento una acción)', at: { 18: 1 }, grant: true, from: { spells: { classes: ['wizard'], minLevel: 2, maxLevel: 2 } } },
+  { id: 'wizard.signature', cls: 'wizard', subs: [], label: 'Conjuros característicos (nivel 3)', at: { 20: 2 }, grant: true, from: { spells: { classes: ['wizard'], minLevel: 3, maxLevel: 3 } } },
+  { id: 'cleric.intervention', cls: 'cleric', subs: [], label: 'Intervención divina (conjuro de clérigo de nivel 5 o inferior)', at: { 10: 1 }, grant: true, from: { spells: { classes: ['cleric'], minLevel: 1, maxLevel: 5 } } },
   { id: 'cleric.order', cls: 'cleric', subs: [], label: 'Orden divina', at: { 1: 1 }, from: { list: ['Protector', 'Taumaturgo'] } },
   { id: 'druid.order', cls: 'druid', subs: [], label: 'Orden primordial', at: { 1: 1 }, from: { list: ['Mago', 'Guardián'] } },
   { id: 'cleric.blessed', cls: 'cleric', subs: [], label: 'Golpes benditos', at: { 7: 1 }, from: { list: ['Golpe divino', 'Lanzamiento de conjuros potente'] } },

@@ -3004,6 +3004,24 @@ test('Arcano místico: el brujo de nivel 11 elige su conjuro de nivel 6 y lo lan
   await expect(six).toContainText('sin espacio');
 });
 
+test('Intervención divina: el clérigo de nivel 10 elige un conjuro de clérigo y lo lanza sin espacio', async ({ page }) => {
+  test.slow();
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Devoto');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Clérigo' });
+  await page.getByLabel('Nivel', { exact: true }).fill('10');
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  await page.locator('summary', { hasText: 'Intervención divina (conjuro' }).click();
+  const input = page.getByLabel(/Buscar en Intervención divina/);
+  await expect(input).toBeVisible();
+  await input.fill('Arma espiritual');
+  await input.locator('xpath=following::button[starts-with(normalize-space(.), "+")][1]').click();
+  await expect(page.getByText('Ya tienes los 1. Quita uno para cambiarlo.')).toBeVisible();
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  await expect(page.locator('section[aria-label="Conjuros"]').getByRole('button', { name: /Arma espiritual.*sin espacio/ })).toBeVisible();
+});
+
 test('biblioteca: traducir los objetos con el traductor del navegador (simulado)', async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { Translator: unknown }).Translator = { availability: async () => 'available', create: async () => ({ translate: async (t: string) => 'ES ' + t }) };

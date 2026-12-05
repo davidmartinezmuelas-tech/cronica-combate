@@ -599,7 +599,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
     ...picked.map((x) => ({ k: x.id, s: spellIdx.get(x.id), sub: x.prepared ? 'Subclase · siempre preparado' : 'Subclase · en tu libro de conjuros', cls: [x.cls] })),
   ];
   // los que dan los rasgos (invocaciones, especie, Iniciado en la magia): con su uso sin espacio
-  const grantText = (g: Grant) => g.src + ' · ' + (g.how === 'will' ? 'a voluntad' : g.how === 'ritual' ? 'como ritual sin espacio' : g.how === 'lr' ? '1 vez por descanso largo sin espacio' : g.how === 'pb' ? d.pb + ' veces por descanso largo sin espacio' : g.how === 'charges' ? 'gasta ' + g.charge!.cost + (g.charge!.cost === 1 ? ' carga' : ' cargas') : 'lo conoces');
+  const grantText = (g: Grant) => g.src + ' · ' + (g.how === 'will' ? 'a voluntad' : g.how === 'ritual' ? 'como ritual sin espacio' : g.how === 'lr' ? '1 vez por descanso ' + (g.sr ? 'corto o largo' : 'largo') + ' sin espacio' : g.how === 'pb' ? d.pb + ' veces por descanso largo sin espacio' : g.how === 'charges' ? 'gasta ' + g.charge!.cost + (g.charge!.cost === 1 ? ' carga' : ' cargas') : 'lo conoces');
   for (const g of grantedSpells(c, spellIdx.list, d.mods)) {
     const have = baseList.find((x) => x.k === g.id);
     if (have) { if (!have.grant) have.grant = g; } else baseList.push({ k: g.id, s: spellIdx.get(g.id), sub: grantText(g), cls: [], grant: g });
@@ -1116,7 +1116,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
                 const res = views.flatMap(({ v }) => choiceResources(v, data, lib));
                 // los de la clase que en 2024 recuperan uno en descanso corto (y todos en largo)
                 const one = new Set([...res.filter((r) => r.now === 'sr1').map((r) => r.key), 'Furia', 'Forma salvaje', 'Segundo aliento', 'Canalizar Divinidad', 'Canalización divina']);
-                const all = [RELENTLESS, ...(c.magicItems || []).filter((i) => i.charges?.per === 'sr').map(itemKey), ...features.filter((f) => f.per === 'sr').map((f) => f.key), ...res.filter((r) => r.now === 'sr').map((r) => r.key)].filter((k) => !one.has(k));
+                const all = [RELENTLESS, ...grantedSpells(c, spellIdx.list, d.mods).filter((g) => g.sr).map((g) => g.key), ...(c.magicItems || []).filter((i) => i.charges?.per === 'sr').map(itemKey), ...features.filter((f) => f.per === 'sr').map((f) => f.key), ...res.filter((r) => r.now === 'sr').map((r) => r.key)].filter((k) => !one.has(k));
                 const rested = shortRest(c, all);
                 // los que recuperan uno en descanso corto (dados psiónicos, Canalizar divinidad)
                 one.forEach((k) => { if (rested.uses[k]) rested.uses[k] -= 1; });

@@ -19,6 +19,7 @@ export interface Grant {
   max?: boolean; // Vigor infernal: los PG temporales al máximo, sin tirar
   charge?: { key: string; cost: number; max: number }; // objeto mágico: cada lanzamiento gasta `cost` de sus cargas
   noFx?: boolean; // su efecto ya está en la hoja (Armadura de sombras)
+  sr?: boolean; // 'lr' que también se recupera en descanso corto (Conjuros característicos)
   also?: string; // al lanzarlo sin espacio, gasta también un uso de este rasgo de la hoja (Arcano místico)
 }
 
@@ -84,6 +85,12 @@ export function grantedSpells(c: Character, list: { id: string; en?: string }[],
   if (classLevel(c, 'warlock')) for (const [n, g] of INVOCATIONS) if (hasInvocation(c, n)) out.push({ ...g, src: n, abil: 'cha' });
   // Arcano místico (brujo 11, 13, 15 y 17): un conjuro de nivel 6, 7, 8 y 9 que se lanza una vez por descanso largo sin espacio
   if (classLevel(c, 'warlock')) for (const lv of [6, 7, 8, 9]) { const id = c.choices?.['warlock.arcanum' + lv]?.[0]; if (id) out.push({ en: '#' + id, how: 'lr', src: 'Arcano místico', abil: 'cha', also: 'Arcano místico' }); }
+  // Maestría de conjuros (mago 18): uno de nivel 1 y otro de nivel 2 a voluntad, en su nivel más bajo
+  if (classLevel(c, 'wizard') >= 18) for (const k of ['wizard.mastery1', 'wizard.mastery2']) { const id = c.choices?.[k]?.[0]; if (id) out.push({ en: '#' + id, how: 'will', src: 'Maestría de conjuros', abil: 'int' }); }
+  // Conjuros característicos (mago 20): dos de nivel 3, una vez cada uno por descanso corto o largo
+  if (classLevel(c, 'wizard') >= 20) for (const id of (c.choices?.['wizard.signature'] || []).slice(0, 2)) if (id) out.push({ en: '#' + id, how: 'lr', sr: true, src: 'Conjuros característicos', abil: 'int', also: 'Conjuros característicos' });
+  // Intervención divina (clérigo 10): un conjuro de clérigo de nivel 5 o inferior, sin espacio
+  if (classLevel(c, 'cleric') >= 10) { const id = c.choices?.['cleric.intervention']?.[0]; if (id) out.push({ en: '#' + id, how: 'lr', src: 'Intervención divina', abil: 'wis', also: 'Intervención divina' }); }
   // Pacto del tomo: tres trucos y dos rituales de nivel 1 de cualquier clase, que cuentan como de brujo (Carisma)
   const tome = c.choices?.[TOME_KEY];
   if (classLevel(c, 'warlock') && hasInvocation(c, 'Pacto del tomo') && tome?.length) {

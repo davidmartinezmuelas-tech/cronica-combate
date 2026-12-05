@@ -49,7 +49,9 @@ export function casterPreps(c: Character, data: PlayerData, spells: SpellLite[])
     if (cls.caster === 'none' && !sub) continue;
     const listCls = sub ? data.classes.find((x) => x.id === sub.list) : cls;
     if (!listCls) continue;
-    const list = new Set([...listCls.spells, ...spells.filter((s) => s.classes?.includes(listCls.id)).map((s) => s.id)]);
+    // Secretos mágicos (bardo 10): los conjuros preparados pueden ser de las listas de bardo, clérigo, druida y mago
+    const lists = listCls.id === 'bard' && e.level >= 10 ? [listCls.id, 'cleric', 'druid', 'wizard'] : [listCls.id];
+    const list = new Set([...lists.flatMap((k) => data.classes.find((x) => x.id === k)?.spells || []), ...spells.filter((s) => lists.some((k) => s.classes?.includes(k))).map((s) => s.id)]);
     out.push({
       id: listCls.id, n: cls.n, level: e.level, list,
       maxLv: classMaxSpell(sub ? sub.progression : cls.caster, e.level),
