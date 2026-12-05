@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ABILS, type Abil, type ClassData, type ClassFeature, type PlayerData } from '../../data/player';
 import { applyFeatAsi, featAsi, featAsiOptions } from '../../engine/featAsi';
 import { asClass, classEntries, derive, totalLevel, type Character, type ClassEntry } from '../../engine/character';
-import { activeChoices, choiceCount, spellSwapRules, subLvOf, subclassCaster, subclassSpells, subclassText } from '../../engine/subclassChoices';
+import { activeChoices, choiceCount, choiceSkills, spellSwapRules, subLvOf, subclassCaster, subclassSpells, subclassText } from '../../engine/subclassChoices';
 import { classAlwaysSpells } from '../../engine/spellPrep';
 import { isRepeatable } from '../../engine/repeatFeats';
 import { grantedSpells } from '../../engine/grantedSpells';
@@ -51,6 +51,7 @@ export default function LevelUp({ c, data, lib, onClose, onDone }: { c: Characte
   // rasgos que piden elegir al subir: Estilo de combate (una dote de estilo) y Pericia (dos habilidades)
   const [style, setStyle] = useState('');
   const [exp, setExp] = useState<string[]>([]);
+  const [pk, setPk] = useState('');
   // conjuros nuevos: pestaña de nivel, buscador y el que se está mirando (su texto debajo)
   const [spTab, setSpTab] = useState<number | null>(null);
   const [spQ, setSpQ] = useState('');
@@ -112,9 +113,14 @@ export default function LevelUp({ c, data, lib, onClose, onDone }: { c: Characte
   // Estilo de combate (guerrero 1, paladín 2, explorador 2) y Pericia (bardo 2 y 9, pícaro 1 y 6, explorador 9)
   const styles = [...data.feats.filter((f) => f.cat === 'fighting-style'), ...lib.feats.filter((f) => f.cat === 'fighting-style' && !data.feats.some((x) => sameFeat(x.n, f.n)))];
   const needStyle = newFeatures.some((f) => norm(f.n) === 'estilo de combate') && !c.feats.some((n) => styles.some((f) => f.n === n));
-  const EXP_AT: Record<string, number[]> = { bard: [2, 9], rogue: [1, 6], ranger: [9] };
-  const needExp = (EXP_AT[classId] || []).includes(newLv) ? 2 : 0;
-  const expPool = c.skills.filter((k) => !c.expertise.includes(k));
+  // (explorador 2: Explorador diestro, una; mago 2: Erudito, una de las de conocimiento)
+  const EXP_AT: Record<string, Record<number, number>> = { bard: { 2: 2, 9: 2 }, rogue: { 1: 2, 6: 2 }, ranger: { 2: 1, 9: 2 }, wizard: { 2: 1 } };
+  const needExp = EXP_AT[classId]?.[newLv] || 0;
+  const SCHOLAR = ['arc', 'his', 'inv', 'med', 'nat', 'rel'];
+  const expPool = c.skills.filter((k) => !c.expertise.includes(k) && (classId !== 'wizard' || SCHOLAR.includes(k)));
+  // Conocimiento primordial (bárbaro 3): otra habilidad de la lista de la clase
+  const needPk = classId === 'barbarian' && newLv === 3;
+  const pkPool = (cls?.skills.pool.includes('*') ? Object.keys(data.skills) : cls?.skills.pool || []).filter((k) => !c.skills.includes(k) && !choiceSkills(c).includes(k));
   // conjuros que dan los rasgos al llegar a este nivel: de la clase (Hallar corcel…), de la subclase y de la especie
   const subNow = subName ? asClass({ ...next, choices }, { classId, className: cur?.className || '', level: newLv, subclass: subName }) : null;
   const subGain = subNow ? subclassSpells(subNow, cls, subclassText(subNow, cls, lib.subclasses), spellIdx.list).filter((x) => x.at === newLv).map((x) => ({ id: x.id, why: subName + ' · siempre preparado' })) : [];
@@ -164,6 +170,7 @@ export default function LevelUp({ c, data, lib, onClose, onDone }: { c: Characte
     if (picks.length) n = { ...n, spells: [...n.spells, ...picks.filter((id) => !n.spells.includes(id))] };
     if (growing.length) n = { ...n, choices };
     if (needStyle && style) n = { ...n, feats: [...n.feats, style] };
+    if (needPk && pk) n = { ...n, skills: [...n.skills.filter((k) => k !== pk), pk] };
     if (exp.length) n = { ...n, expertise: [...n.expertise, ...exp.filter((k) => !n.expertise.includes(k))] };
     n = { ...n, spells: applySwap(n.spells, swap, []) };
     // lo que sube el máximo (calculado sin el ajuste a mano); si los PG máximos estaban fijados a mano (hoja importada),
@@ -188,6 +195,7 @@ export default function LevelUp({ c, data, lib, onClose, onDone }: { c: Characte
     needSub && !sub ? 'subclase' : '',
     asiLevel && asi.mode === 'feat' && !asi.feat ? 'dote' : '',
     needStyle && !style ? 'estilo de combate' : '',
+    needPk && !pk ? 'habilidad (Conocimiento primordial)' : '',
     needExp && exp.length < needExp ? 'pericia (' + exp.length + ' de ' + needExp + ')' : '',
     capCantrips && pickedCantrips < capCantrips ? 'trucos (' + pickedCantrips + ' de ' + capCantrips + ')' : '',
     capSpells && pickable.some((x) => x.l) && pickedSpells < capSpells ? 'conjuros (' + pickedSpells + ' de ' + capSpells + ')' : '',
@@ -233,11 +241,11 @@ export default function LevelUp({ c, data, lib, onClose, onDone }: { c: Characte
             <div className="chips">
               {owned.map((e) => {
                 const k = data.classes.find((x) => x.id === e.classId);
-                return <button key={e.classId} className={classId === e.classId ? 'chip on' : 'chip'} aria-pressed={classId === e.classId} onClick={() => { setClassId(e.classId); setHp({ mode: 'avg' }); setPicks([]); setStyle(''); setExp([]); }}>{(k?.n || e.className) + ' ' + e.level + ' → ' + (e.level + 1)}</button>;
+                return <button key={e.classId} className={classId === e.classId ? 'chip on' : 'chip'} aria-pressed={classId === e.classId} onClick={() => { setClassId(e.classId); setHp({ mode: 'avg' }); setPicks([]); setStyle(''); setExp([]); setPk(''); }}>{(k?.n || e.className) + ' ' + e.level + ' → ' + (e.level + 1)}</button>;
               })}
             </div>
             <label className="field lvl-multi"><span className="small">O multiclasear en otra clase</span>
-              <select className="input" value={owned.some((e) => e.classId === classId) ? '' : classId} onChange={(ev) => { setClassId(ev.target.value || c.classId); setHp({ mode: 'avg' }); setPicks([]); setStyle(''); setExp([]); }}>
+              <select className="input" value={owned.some((e) => e.classId === classId) ? '' : classId} onChange={(ev) => { setClassId(ev.target.value || c.classId); setHp({ mode: 'avg' }); setPicks([]); setStyle(''); setExp([]); setPk(''); }}>
                 <option value="">Sin multiclase</option>
                 {others.map((x) => <option key={x.id} value={x.id}>{x.n} (nivel 1)</option>)}
               </select>
@@ -306,10 +314,20 @@ export default function LevelUp({ c, data, lib, onClose, onDone }: { c: Characte
             </section>
           )}
 
+          {needPk && (
+            <section className="lvl-step lvl-half" data-grp="sub">
+              <h3 className="eyebrow">Conocimiento primordial</h3>
+              <p className="muted small" style={{ margin: 0 }}>Competencia en otra habilidad de la lista del bárbaro. Además, en Furia puedes hacer con Fuerza las pruebas de Acrobacias, Intimidación, Percepción, Sigilo y Supervivencia.</p>
+              <div className="chips" role="group" aria-label="Conocimiento primordial">
+                {pkPool.map((k) => <button key={k} className={pk === k ? 'chip on' : 'chip'} aria-pressed={pk === k} onClick={() => setPk(pk === k ? '' : k)}>{data.skills[k] || k}</button>)}
+              </div>
+            </section>
+          )}
+
           {needExp > 0 && (
             <section className="lvl-step lvl-half" data-grp="sub">
               <h3 className="eyebrow">Pericia ({exp.length} de {needExp})</h3>
-              <p className="muted small" style={{ margin: 0 }}>Duplicas tu bonificador por competencia en dos habilidades en las que ya eres competente.</p>
+              <p className="muted small" style={{ margin: 0 }}>Duplicas tu bonificador por competencia en {needExp === 1 ? 'una habilidad' : 'dos habilidades'} en las que ya eres competente{classId === 'wizard' ? ' (Erudito: Conocimiento arcano, Historia, Investigación, Medicina, Naturaleza o Religión)' : ''}.</p>
               <div className="chips" role="group" aria-label="Pericia">
                 {expPool.map((k) => { const on = exp.includes(k); return <button key={k} className={on ? 'chip on' : 'chip'} aria-pressed={on} disabled={!on && exp.length >= needExp} onClick={() => setExp(on ? exp.filter((x) => x !== k) : [...exp, k])}>{data.skills[k] || k}</button>; })}
               </div>

@@ -2937,6 +2937,52 @@ test('orden divina y orden primordial: el Protector suma armas marciales y armad
   await expect(profs).not.toContainText('marciales');
 });
 
+test('subir de nivel: el mago a nivel 2 elige la pericia del Erudito entre las habilidades de conocimiento', async ({ page }) => {
+  test.slow();
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Erudita');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Mago' });
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  await page.getByLabel('Conocimiento arcano', { exact: true }).check();
+  await page.getByLabel('Historia', { exact: true }).check();
+  await page.getByLabel('Perspicacia', { exact: true }).check();
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  await page.getByRole('button', { name: 'Subir de nivel' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Subir a nivel 2' });
+  await expect(dlg).toContainText('Pericia (0 de 1)');
+  const exp = dlg.getByRole('group', { name: 'Pericia' }).getByRole('button');
+  // solo las de conocimiento: Perspicacia no vale
+  await expect(exp).toHaveCount(2);
+  await exp.filter({ hasText: 'Conocimiento arcano' }).click();
+  await expect(dlg).toContainText('Pericia (1 de 1)');
+  const spell = dlg.locator('.lvl-spells .chip').first();
+  if (await spell.count()) await spell.click();
+  await dlg.getByRole('button', { name: 'Confirmar: subir a nivel 2' }).click();
+  await expect(page.locator('.pc-head')).toContainText('Mago 2');
+  await expect(page.locator('.pc-skill', { hasText: 'Conocimiento arcano' }).getByLabel('Pericia')).toBeVisible();
+});
+
+test('subir de nivel: el bárbaro a nivel 3 elige la habilidad extra del Conocimiento primordial', async ({ page }) => {
+  test.slow();
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Salvaje');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Bárbaro' });
+  await page.getByLabel('Nivel', { exact: true }).fill('2');
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  await page.getByRole('button', { name: 'Subir de nivel' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Subir a nivel 3' });
+  const pk = dlg.getByRole('group', { name: 'Conocimiento primordial' });
+  await expect(pk).toBeVisible();
+  await pk.getByRole('button', { name: 'Supervivencia' }).click();
+  await dlg.getByRole('group', { name: 'Subclase' }).getByRole('button').first().click();
+  await dlg.getByRole('button', { name: 'Confirmar: subir a nivel 3' }).click();
+  await expect(page.locator('.pc-head')).toContainText('Bárbaro 3');
+  await expect(page.locator('.pc-skill', { hasText: 'Supervivencia' }).getByLabel('Competente')).toBeVisible();
+});
+
 test('biblioteca: traducir los objetos con el traductor del navegador (simulado)', async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { Translator: unknown }).Translator = { availability: async () => 'available', create: async () => ({ translate: async (t: string) => 'ES ' + t }) };

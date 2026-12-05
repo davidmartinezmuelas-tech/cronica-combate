@@ -1175,7 +1175,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
                 </li>
                 {skillsSorted.filter(([, sk]) => sk.abil === a).map(([k, sk]) => (
                   <li key={k}>
-                    <button className="pc-skill" onClick={() => r(data?.skills[k] || k, 'check', d20(sk.bonus), { ...(sk.adv ? { adv: sk.adv } : {}), ...(sk.min10 ? { parts: [{ expr: d20(sk.bonus), minD20: 10 }] } : {}) })} title={'Tirar ' + (data?.skills[k] || k) + (sk.adv ? ' con ventaja (' + sk.adv + ')' : '') + (sk.min10 ? ' · Talento fiable: el d20 cuenta como 10 como mínimo' : '')}>
+                    <button className="pc-skill" onClick={() => r(data?.skills[k] || k, 'check', d20(sk.bonus), { ...(sk.adv ? { adv: sk.adv } : {}), ...(sk.min10 ? { parts: [{ expr: d20(sk.bonus), minD20: 10 }] } : {}) })} title={'Tirar ' + (data?.skills[k] || k) + (sk.str ? ' con Fuerza (Conocimiento primordial, en Furia)' : '') + (sk.adv ? ' con ventaja (' + sk.adv + ')' : '') + (sk.min10 ? ' · Talento fiable: el d20 cuenta como 10 como mínimo' : '')}>
                       <span className={sk.exp ? 'dot exp' : sk.prof ? 'dot on' : 'dot'} aria-label={sk.exp ? 'Pericia' : sk.prof ? 'Competente' : 'Sin competencia'} />
                       <span className="pc-skill-n">{data?.skills[k] || k}</span>
                       {sk.adv && <span className="adv-mark" title={sk.adv}>V</span>}

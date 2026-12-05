@@ -180,7 +180,7 @@ export interface Derived {
   mods: Record<Abil, number>;
   saves: Record<Abil, { bonus: number; prof: boolean; adv?: string; why?: string }>;
   checks: Record<Abil, { bonus: number; adv?: string }>; // pruebas de característica (Aprendiz de todo, ventajas)
-  skills: Record<string, { bonus: number; prof: boolean; exp: boolean; abil: Abil; adv?: string; min10?: boolean }>;
+  skills: Record<string, { bonus: number; prof: boolean; exp: boolean; abil: Abil; adv?: string; min10?: boolean; str?: boolean }>;
   initAdv: string; // ventaja en iniciativa (motivo)
   resist: { type: string; why: string }[]; // resistencias al daño de los rasgos (Furia, Resiliencia infernal…)
   effects: (ActiveEffect & { fx: SpellFx })[]; // conjuros activos sobre el personaje
@@ -287,6 +287,13 @@ export function derive(c: Character, data: PlayerData | null): Derived {
   // Orden divina (Taumaturgo) y orden primordial (Mago): Sabiduría (mínimo +1) en Arcanos y Religión o Naturaleza
   const order = orderFx(c, (id) => lvOf(id) > 0);
   for (const k of order.skills) if (skills[k]) skills[k] = { ...skills[k], bonus: skills[k].bonus + Math.max(1, mods.wis) };
+  // Conocimiento primordial (bárbaro 3): en Furia, Acrobacias, Intimidación, Percepción, Sigilo y Supervivencia pueden hacerse con Fuerza
+  if (cfx.rage && lvOf('barbarian') >= 3) {
+    for (const k of ['acr', 'itm', 'prc', 'ste', 'sur']) {
+      const gain = skills[k] ? mods.str - mods[skills[k].abil] : 0;
+      if (gain > 0) skills[k] = { ...skills[k], bonus: skills[k].bonus + gain, str: true };
+    }
+  }
 
   // CA: armadura (con el límite de Destreza), defensa sin armadura del bárbaro o del monje, o 10 + Destreza
   let ac = 10 + mods.dex;
