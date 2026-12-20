@@ -13,7 +13,8 @@ const LATE_REAC = /puedes usar (?:tu|una) reaccion/;
  * más adelante solo se menciona de pasada). Sirve igual para el SRD, el libro del usuario y lo que escriba el jugador.
  */
 export function actionKindOf(text: string): ActionKind | null {
-  const full = norm(text).replace(/\s+/g, ' ');
+  // «que no requiera una Reacción para lanzarse» (Intervención divina) no hace del rasgo una reacción
+  const full = norm(text).replace(/\s+/g, ' ').replace(/\bno requier[ae]n? (?:una |tu |la )?reaccion/g, '');
   const t = full.slice(0, 420);
   const b = BONUS.test(t);
   // una opción con reacción que queda más allá de las primeras frases (varias opciones en un mismo rasgo)
