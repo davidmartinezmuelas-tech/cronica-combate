@@ -181,6 +181,7 @@ export interface Derived {
   saves: Record<Abil, { bonus: number; prof: boolean; adv?: string; why?: string }>;
   checks: Record<Abil, { bonus: number; adv?: string }>; // pruebas de característica (Aprendiz de todo, ventajas)
   skills: Record<string, { bonus: number; prof: boolean; exp: boolean; abil: Abil; adv?: string; min10?: boolean; str?: boolean }>;
+  itemAdv: Partial<Record<Abil, string>>; // ventajas de objetos mágicos por característica (con el objeto que la da)
   initAdv: string; // ventaja en iniciativa (motivo)
   resist: { type: string; why: string }[]; // resistencias al daño de los rasgos (Furia, Resiliencia infernal…)
   effects: (ActiveEffect & { fx: SpellFx })[]; // conjuros activos sobre el personaje
@@ -196,8 +197,8 @@ export interface Derived {
   hdDie: number;
   level: number; // nivel total
   hitDice: { die: number; n: number }[]; // dados de golpe por tipo (multiclase: varios)
-  spell: { abil: Abil; dc: number; atk: number } | null;
-  casters: { classId: string; n: string; abil: Abil; dc: number; atk: number }[]; // multiclase: CD y ataque de cada clase lanzadora
+  spell: { abil: Abil; dc: number; atk: number; adv?: string } | null;
+  casters: { classId: string; n: string; abil: Abil; dc: number; atk: number; adv?: string }[]; // multiclase: CD y ataque de cada clase lanzadora
   critOn: number; // el ataque es crítico con este número o más en el d20 (Campeón: 19, luego 18)
   scale: (key: string) => string | number | null; // valor de una tabla de la clase a su nivel («rogue.sneak-attack»)
   slots: number[];
@@ -266,7 +267,7 @@ export function derive(c: Character, data: PlayerData | null): Derived {
   const saveFlat = (cfx.saveBonus?.n || 0) + ifx.saves;
   const saves = Object.fromEntries(ABILS.map((a) => [a, {
     bonus: mods[a] + (saveProf.has(a) ? pb : 0) + saveFlat, prof: saveProf.has(a),
-    ...(cfx.saveAdv[a] ? { adv: cfx.saveAdv[a] } : {}), ...(saveFlat ? { why: [cfx.saveBonus ? cfx.saveBonus.why + ' ' + (cfx.saveBonus.n > 0 ? '+' : '') + cfx.saveBonus.n : '', ifx.saves ? 'objetos mágicos ' + (ifx.saves > 0 ? '+' : '') + ifx.saves : ''].filter(Boolean).join(', ') } : {}),
+    ...((cfx.saveAdv[a] || ifx.adv[a]) ? { adv: cfx.saveAdv[a] || ifx.adv[a] } : {}), ...(saveFlat ? { why: [cfx.saveBonus ? cfx.saveBonus.why + ' ' + (cfx.saveBonus.n > 0 ? '+' : '') + cfx.saveBonus.n : '', ifx.saves ? 'objetos mágicos ' + (ifx.saves > 0 ? '+' : '') + ifx.saves : ''].filter(Boolean).join(', ') } : {}),
   }])) as Derived['saves'];
   // conjuros activos sobre el personaje (los de concentración, solo mientras dura)
   const effects = liveEffects(c.active, c.conds);
@@ -274,13 +275,13 @@ export function derive(c: Character, data: PlayerData | null): Derived {
   for (const e of effects) if (e.fx.saves) for (const a of ABILS) saves[a] = { ...saves[a], bonus: saves[a].bonus + e.fx.saves, why: [saves[a].why, e.n + ' ' + (e.fx.saves > 0 ? '+' : '') + e.fx.saves].filter(Boolean).join(', ') };
   // Aprendiz de todo: la mitad de la competencia (hacia abajo) en las pruebas sin competencia
   const half = cfx.halfProf ? Math.floor(pb / 2) : 0;
-  const checks = Object.fromEntries(ABILS.map((a) => [a, { bonus: mods[a] + half + ifx.checks, ...(cfx.checkAdv[a] ? { adv: cfx.checkAdv[a] } : {}) }])) as Derived['checks'];
+  const checks = Object.fromEntries(ABILS.map((a) => [a, { bonus: mods[a] + half + ifx.checks, ...((cfx.checkAdv[a] || ifx.adv[a]) ? { adv: cfx.checkAdv[a] || ifx.adv[a] } : {}) }])) as Derived['checks'];
   // habilidades de las elecciones de subclase de cada clase (multiclase: todas)
   const subSkills = new Set(entries.flatMap((e, i) => choiceSkills(i === 0 ? c : asClass(c, e))));
   const skills = Object.fromEntries(Object.entries(SKILL_ABIL).map(([k, ab]) => {
     const prof = c.skills.includes(k) || subSkills.has(k);
     const exp = prof && c.expertise.includes(k);
-    const adv = cfx.skillAdv[k] || cfx.checkAdv[ab as Abil];
+    const adv = cfx.skillAdv[k] || cfx.checkAdv[ab as Abil] || ifx.adv[ab as Abil];
     return [k, { bonus: mods[ab] + (prof ? pb * (exp ? 2 : 1) : half) + ifx.checks, prof, exp, abil: ab, ...(adv ? { adv } : {}), ...(prof && cfx.reliable ? { min10: true } : {}) }];
   })) as Derived['skills'];
   for (const e of effects) for (const [k, v] of Object.entries(e.fx.skills || {})) if (skills[k]) skills[k] = { ...skills[k], bonus: skills[k].bonus + v };
@@ -361,8 +362,8 @@ export function derive(c: Character, data: PlayerData | null): Derived {
     return { e, cd, kind, abil };
   };
   const castersAll = entries.map(casterOf).filter((x) => x.kind && x.abil);
-  const casters = castersAll.map(({ e, cd, abil }) => ({ classId: e.classId, n: cd?.n || e.className, abil: abil as Abil, dc: 8 + pb + mods[abil as Abil] + ifx.spellDc, atk: pb + mods[abil as Abil] + ifx.spellAtk }));
-  const spell = casters.length ? { abil: casters[0].abil, dc: casters[0].dc, atk: casters[0].atk } : null;
+  const casters = castersAll.map(({ e, cd, abil }) => ({ classId: e.classId, n: cd?.n || e.className, abil: abil as Abil, dc: 8 + pb + mods[abil as Abil] + ifx.spellDc, atk: pb + mods[abil as Abil] + ifx.spellAtk, ...(ifx.adv[abil as Abil] ? { adv: ifx.adv[abil as Abil] } : {}) }));
+  const spell = casters.length ? { abil: casters[0].abil, dc: casters[0].dc, atk: casters[0].atk, ...(casters[0].adv ? { adv: casters[0].adv } : {}) } : null;
   if (spell && c.ov.spellDc != null) spell.dc = c.ov.spellDc;
   if (spell && c.ov.spellAtk != null) spell.atk = c.ov.spellAtk;
   if (casters.length && c.ov.spellDc != null) casters[0].dc = c.ov.spellDc;
@@ -441,7 +442,7 @@ export function derive(c: Character, data: PlayerData | null): Derived {
     scale,
     ac: c.ov.ac ?? ac, acNote: c.ov.ac != null ? 'Ajustada a mano' : acNote,
     init: c.ov.init ?? mods.dex + (featOf('initProf').length ? pb : half) + ifx.init,
-    initAdv: cfx.initAdv,
+    itemAdv: ifx.adv, initAdv: cfx.initAdv || ifx.adv.dex || '',
     speed: c.ov.speed ?? effects.reduce((v, e) => (v + (e.fx.speed?.add || 0)) * (e.fx.speed?.mul || 1), (species?.speed ?? 30) + sum('speed') + speedBonus + ifx.speed + own.reduce((t, f) => t + (f.fx.speed || 0), 0) + cfx.speed.reduce((t, x) => t + (x.noHeavy && heavyArmor ? 0 : x.n), 0)),
     resist: [...speciesResist(c.speciesId, c.choices), ...cfx.resist, ...own.filter((f) => f.fx.resist).map((f) => ({ type: f.fx.resist!, why: f.n })), ...effects.flatMap((e) => (e.fx.resist || []).map((type) => ({ type, why: e.n }))), ...ifx.resist],
     effects, bless: effects.some((e) => e.fx.bless), fxHp,

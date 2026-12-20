@@ -22,7 +22,7 @@ function ItemForm({ item, isNew, lib, weapons, spells, onSave, onClose }: { item
   const [it, setIt] = useState<MagicItem>(item);
   const setMod = (i: number, patch: Partial<ItemMod>) => setIt({ ...it, mods: it.mods.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const addMod = () => setIt({ ...it, mods: [...it.mods, { k: 'ac', v: 1 }] });
-  const needAbil = (k: ModKey) => k === 'abilSet' || k === 'abilAdd';
+  const needAbil = (k: ModKey) => k === 'abilSet' || k === 'abilAdd' || k === 'adv';
   const badRoll = !!it.roll && !validDice(it.roll);
   const wmod = it.mods.some((m) => m.k === 'wBonus' || m.k === 'wExtra');
   const badExtra = it.mods.some((m) => m.k === 'wExtra' && (!m.dice || !validDice(m.dice)));
@@ -69,7 +69,7 @@ function ItemForm({ item, isNew, lib, weapons, spells, onSave, onClose }: { item
             {m.k === 'resist' || m.k === 'wExtra'
               ? <div className="field"><label htmlFor={'mi-mt' + i}>Tipo de daño</label>
                 <select id={'mi-mt' + i} className="input" value={m.type || 'fuego'} onChange={(e) => setMod(i, { type: e.target.value })}>{DMG_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
-              : <div className="field"><label htmlFor={'mi-mv' + i}>{m.k === 'abilSet' ? 'Valor' : 'Cantidad'}</label>
+              : m.k === 'adv' ? null : <div className="field"><label htmlFor={'mi-mv' + i}>{m.k === 'abilSet' ? 'Valor' : 'Cantidad'}</label>
                 <input id={'mi-mv' + i} type="number" className="input" value={m.v ?? ''} onChange={(e) => setMod(i, { v: e.target.value === '' ? undefined : parseInt(e.target.value, 10) })} /></div>}
             {m.k === 'ac' && <label className="check small"><input type="checkbox" checked={m.when === 'noArmor'} onChange={(e) => setMod(i, { when: e.target.checked ? 'noArmor' : undefined })} /> Solo sin armadura ni escudo</label>}
             <button className="btn small ghost" aria-label="Quitar efecto" onClick={() => setIt({ ...it, mods: it.mods.filter((_, j) => j !== i) })}>Quitar</button>

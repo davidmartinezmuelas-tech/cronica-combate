@@ -3056,6 +3056,27 @@ test('objetos mágicos: el formulario de «+ Objeto» también deja partir de un
   await expect(panel.getByRole('button', { name: '+ Objeto' })).toBeVisible();
 });
 
+test('objetos mágicos: el efecto «ventaja» pone la V en las salvaciones y pruebas de esa característica', async ({ page }) => {
+  await page.goto('/#/jugador');
+  await page.getByRole('button', { name: 'Nuevo personaje' }).click();
+  await page.getByLabel('Nombre del personaje').fill('Sabio');
+  await page.getByLabel('Clase', { exact: true }).selectOption({ label: 'Clérigo' });
+  await page.getByRole('button', { name: /Matriz estándar/ }).click();
+  await page.getByRole('button', { name: 'Listo' }).first().click();
+  const sheet = page.locator('section[aria-label="Características"]');
+  await expect(sheet.getByRole('button', { name: /^Salvación de Sabiduría/ })).not.toHaveAttribute('aria-label', /\sV$/);
+  const panel = page.getByRole('region', { name: 'Objetos mágicos' });
+  await panel.getByRole('button', { name: '+ Objeto' }).click();
+  await page.getByLabel('Nombre', { exact: true }).fill('Núcleo de prueba');
+  await page.getByRole('button', { name: '+ Efecto' }).click();
+  await page.locator('#mi-mk0').selectOption({ label: 'Ventaja en pruebas, salvaciones y ataques de conjuro de una característica' });
+  await page.locator('#mi-ma0').selectOption({ label: 'Sabiduría' });
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(panel).toContainText('ventaja en pruebas, salvaciones y ataques de conjuro de Sabiduría');
+  await expect(sheet.getByRole('button', { name: /^Salvación de Sabiduría.* V$/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Salvación de Fuerza/ })).not.toHaveAttribute('aria-label', /\sV$/);
+});
+
 test('objetos mágicos: al elegir uno de la biblioteca se leen sus conjuros con cargas y se elige la variante', async ({ page }) => {
   const lib = {
     app: 'cronica-combate', tipo: 'biblioteca', v: 1, source: 'Pruebas', feats: [], backgrounds: [], spells: [], subclasses: [],

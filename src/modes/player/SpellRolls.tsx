@@ -26,7 +26,7 @@ export function spellCastFor(c: Character, d: Derived, s: SpellEntry, lv: number
   const r = s.sr ?? spellRoll(s.t);
   const base = s.l || 0;
   // los que da un rasgo (especie, invocación, dote) usan su característica; si no, la de la clase que lo tiene en su lista
-  const own = grant?.abil ? { abil: grant.abil, dc: 8 + d.pb + d.mods[grant.abil], atk: d.pb + d.mods[grant.abil] } : null;
+  const own: { abil: Abil; dc: number; atk: number; adv?: string } | null = grant?.abil ? { abil: grant.abil, dc: 8 + d.pb + d.mods[grant.abil], atk: d.pb + d.mods[grant.abil], ...(d.itemAdv[grant.abil] ? { adv: d.itemAdv[grant.abil] } : {}) } : null;
   const caster = own || (d.casters.length > 1 && d.casters.find((x) => data?.classes.find((k) => k.id === x.classId)?.spells.includes(s.id))) || d.spell;
   const mod = caster ? d.mods[caster.abil] : 0;
   // Lanzamiento de conjuros potente (clérigo o druida de nivel 7): + Sabiduría al daño de sus trucos
@@ -155,7 +155,7 @@ export default function SpellRolls({ c, d, s, set, grant, marks = [] }: { c: Cha
         </select>
       )}
       {rr.attack && caster && (
-        <button className="rollbtn" onClick={() => go('start', { label: label('ataque'), kind: 'attack', who, ...(cast.count > 1 ? { shots: cast.count } : {}), parts: [{ expr: '1d20' + (caster.atk >= 0 ? '+' : '') + caster.atk + (d.bless ? '+1d4' : '') }], self: { conds: c.conds, exh: c.exh } })}>Ataque {fmt(caster.atk)}{d.bless ? ' +1d4' : ''}{cast.count > 1 ? ' ×' + cast.count : ''}</button>
+        <button className="rollbtn" onClick={() => go('start', { label: label('ataque'), kind: 'attack', who, ...(cast.count > 1 ? { shots: cast.count } : {}), ...(caster.adv ? { adv: caster.adv } : {}), parts: [{ expr: '1d20' + (caster.atk >= 0 ? '+' : '') + caster.atk + (d.bless ? '+1d4' : '') }], self: { conds: c.conds, exh: c.exh } })}>Ataque {fmt(caster.atk)}{d.bless ? ' +1d4' : ''}{cast.count > 1 ? ' ×' + cast.count : ''}</button>
       )}
       {cast.dmg && (cast.count === 1 ? (
         <button className="rollbtn dmg" onClick={() => go('follow', { label: label('daño'), kind: 'damage', who, by: null, parts: withExtras([main(cast.dmg!)], extras), ...tags, ...(effect ? { effect } : {}) })} title={cast.dmg.expr + (cast.dmg.type ? ' ' + cast.dmg.type : '')}>{cast.dmg.expr}{cast.dmg.type ? ' ' + shortType(cast.dmg.type) : ''}{cast.count > 1 ? ' cada uno' : ''}</button>

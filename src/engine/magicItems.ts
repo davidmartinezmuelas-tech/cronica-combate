@@ -1,7 +1,7 @@
 import { ABILS, type Abil } from '../data/player';
 
 /** Qué cambia un objeto mágico en la hoja. Cada efecto se aplica solo mientras el objeto esté puesto (y sintonizado si lo pide). */
-export type ModKey = 'ac' | 'saves' | 'speed' | 'hp' | 'init' | 'spellDc' | 'spellAtk' | 'abilSet' | 'abilAdd' | 'resist' | 'checks' | 'wBonus' | 'wExtra';
+export type ModKey = 'ac' | 'saves' | 'speed' | 'hp' | 'init' | 'spellDc' | 'spellAtk' | 'abilSet' | 'abilAdd' | 'resist' | 'checks' | 'wBonus' | 'wExtra' | 'adv';
 
 export interface ItemMod {
   k: ModKey;
@@ -16,6 +16,7 @@ export const MOD_LABEL: Record<ModKey, string> = {
   ac: 'Clase de armadura', saves: 'Todas las salvaciones', speed: 'Velocidad (pies)', hp: 'PG máximos', init: 'Iniciativa',
   spellDc: 'CD de tus conjuros', spellAtk: 'Ataque de tus conjuros', abilSet: 'Característica fija', abilAdd: 'Sube una característica (máx. 30)', resist: 'Resistencia al daño',
   checks: 'Todas las pruebas de característica', wBonus: 'Bonificador al ataque y daño del arma', wExtra: 'Daño adicional del arma',
+  adv: 'Ventaja en pruebas, salvaciones y ataques de conjuro de una característica',
 };
 
 export type ItemKind = 'armor' | 'weapon' | 'ring' | 'wondrous' | 'potion' | 'staff' | 'other';
@@ -70,12 +71,13 @@ export interface ItemFx {
   abilAdd: Partial<Record<Abil, number>>;
   resist: { type: string; why: string }[];
   checks: number;
+  adv: Partial<Record<Abil, string>>; // ventaja en pruebas, salvaciones y ataques de conjuro de esa característica (con el objeto que la da)
   weapons: Record<string, { bonus: number; extra: { dmg: string; type: string }[]; why: string[] }>;
 }
 
 /** Lo que suman juntos los objetos en vigor (los bonificadores se acumulan; una característica fija toma el mayor valor). */
 export function itemEffects(items: MagicItem[] | undefined, noArmor = false): ItemFx {
-  const fx: ItemFx = { ac: 0, saves: 0, speed: 0, hp: 0, init: 0, spellDc: 0, spellAtk: 0, abilSet: {}, abilAdd: {}, resist: [], checks: 0, weapons: {} };
+  const fx: ItemFx = { ac: 0, saves: 0, speed: 0, hp: 0, init: 0, spellDc: 0, spellAtk: 0, abilSet: {}, abilAdd: {}, resist: [], checks: 0, adv: {}, weapons: {} };
   for (const it of items || []) {
     if (!isActive(it)) continue;
     for (const m of it.mods) {
@@ -88,6 +90,7 @@ export function itemEffects(items: MagicItem[] | undefined, noArmor = false): It
         if (!w.why.includes(it.n)) w.why.push(it.n);
         continue;
       }
+      if (m.k === 'adv') { if (m.abil && !fx.adv[m.abil]) fx.adv[m.abil] = it.n; continue; }
       if (m.k === 'abilSet' && m.abil) fx.abilSet[m.abil] = Math.max(fx.abilSet[m.abil] || 0, v);
       else if (m.k === 'abilAdd' && m.abil) fx.abilAdd[m.abil] = (fx.abilAdd[m.abil] || 0) + v;
       else if (m.k === 'resist') { if (m.type) fx.resist.push({ type: m.type, why: it.n }); }
@@ -126,6 +129,7 @@ export function modText(m: ItemMod): string {
     case 'resist': return 'resistencia: ' + (m.type || '—');
     case 'checks': return sgn(v) + ' a las pruebas de característica';
     case 'wBonus': return sgn(v) + ' al ataque y al daño del arma';
+    case 'adv': return 'ventaja en pruebas, salvaciones y ataques de conjuro de ' + (m.abil ? ABIL_ES[m.abil] : 'una característica');
     case 'wExtra': return '+' + (m.dice || '?') + (m.type ? ' ' + m.type : '') + ' al daño del arma';
   }
 }
