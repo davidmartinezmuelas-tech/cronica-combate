@@ -16,7 +16,7 @@ import { useLibrary, type LibraryData } from '../../store/library';
 import { usePlayer } from '../../store/player';
 import { useStore } from '../../store/useStore';
 import type { RollSpec } from '../../store/state';
-import { grantedFeats, hasInvocation, orderFx, subclassSpells, subclassText } from '../../engine/subclassChoices';
+import { grantedFeats, hasInvocation, orderFx, subclassArmor, subclassSpells, subclassText } from '../../engine/subclassChoices';
 import { assignSpells, casterPreps, classAlwaysSpells } from '../../engine/spellPrep';
 import { concDc, concOf, withConc, withoutConc } from '../../engine/concentration';
 import { spellCast, spellRoll } from '../../engine/spellRoll';
@@ -738,7 +738,7 @@ export default function CharacterSheet({ c, readOnly = false }: { c: Character; 
   // Protector y Guardián (orden divina y primordial): armas marciales y armadura pesada o intermedia
   const orderF = orderFx(c, (id) => classLevel(c, id) > 0);
   const profText = {
-    armor: [...new Set([...(pcls?.armor || []), ...orderF.armor])].map((k) => ARMOR_N[k] || k).join(', '),
+    armor: [...new Set([...(pcls?.armor || []), ...orderF.armor, ...subclassArmor(subclassText(c, pcls, lib.subclasses))])].map((k) => ARMOR_N[k] || k).join(', '),
     weapons: [...new Set([...(pcls?.weapons || []), ...(orderF.martial ? ['mar'] : [])])].map((k) => WEAPON_N[k] || data?.weapons.find((w) => w.base === k)?.n || k).join(', '),
   };
   // las notas rellenan la columna más corta (en pantallas estrechas, tras las características)

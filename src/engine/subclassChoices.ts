@@ -96,6 +96,15 @@ export function subclassText(c: Pick<Character, 'classId' | 'subclass'>, cls: Cl
   return lib ? { f: lib.f, x: lib.x || [] } : null;
 }
 
+/** Armaduras con las que da competencia la subclase en sus rasgos («Ganas competencia con armadura pesada»): solo informativo. */
+export function subclassArmor(text: SubclassText | null): ('lgt' | 'med' | 'hvy' | 'shl')[] {
+  const out = new Set<'lgt' | 'med' | 'hvy' | 'shl'>();
+  for (const f of text?.f || []) {
+    for (const m of norm(f.d).matchAll(/competencia[^.]{0,40}\barmaduras? (pesadas?|intermedias?|medias?|ligeras?)/g)) out.add(m[1].startsWith('pes') ? 'hvy' : m[1].startsWith('lig') ? 'lgt' : 'med');
+  }
+  return [...out];
+}
+
 /**
  * Opciones con nombre de un texto: párrafos que empiezan por «**Nombre.**» (SRD) o «Nombre. » (libro). Un párrafo que
  * no empieza así continúa la opción anterior. Si el texto avisa de que van en orden alfabético, un párrafo que lo
