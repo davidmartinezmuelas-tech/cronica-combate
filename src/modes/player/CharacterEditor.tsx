@@ -362,7 +362,7 @@ export default function CharacterEditor({ c }: { c: Character }) {
           <legend>Ajustes a mano</legend>
           <span className="muted small">Déjalos vacíos para usar el cálculo. Útil para objetos mágicos o rasgos que la app no aplica sola.</span>
           <div className="row4f">
-            {([['ac', 'CA', d.ac], ['hpMax', 'PG máx.', d.hpMax], ['init', 'Iniciativa', d.init], ['speed', 'Velocidad', d.speed]] as const).map(([k, label, calc]) => (
+            {([['ac', 'CA', d.ac], ['hpMax', 'PG máx.', d.hpMax], ['init', 'Iniciativa', d.init], ['speed', 'Velocidad', d.speed], ['pp', 'Percepción pasiva', d.pp]] as const).map(([k, label, calc]) => (
               <div key={k} className="field"><label htmlFor={'ov-' + k}>{label}</label>
                 <input id={'ov-' + k} className="input" type="number" value={c.ov[k] ?? ''} placeholder={String(calc)} onChange={(e) => { const v = e.target.value === '' ? undefined : parseInt(e.target.value, 10); const ov = { ...c.ov }; if (v == null || Number.isNaN(v)) delete ov[k]; else ov[k] = v; set({ ov }); }} /></div>
             ))}
