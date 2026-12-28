@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankCharacter, type Character } from '../engine/character';
 import type { Encounter, Monster, RosterEntry, Script } from '../data/types';
-import { applyItems, diffCharacters, mergeCharacters, mergeItems } from '../engine/sync';
+import { applyItems, diffCharacters, mergeCharacters, mergeItems, splitDeleted } from '../engine/sync';
 import { blankRoster } from '../store/persist';
 import { useStore } from '../store/useStore';
 import { setCloudAdapter, useAccount } from '../store/account';
@@ -16,6 +16,11 @@ describe('juntar personajes del dispositivo y de la nube', () => {
     const { toLocal, toRemote } = mergeCharacters([pj('a', 'A local', 100), pj('b', 'B local', 300), pj('c', 'C', 10)], [pj('a', 'A nube', 200), pj('b', 'B nube', 200), pj('d', 'D', 5)]);
     expect(toLocal.map((c) => c.name)).toEqual(['A nube', 'D']);
     expect(toRemote.map((c) => c.name)).toEqual(['B local', 'C']);
+  });
+  it('lápidas: el borrado en otro dispositivo quita el personaje local, salvo que se editara después', () => {
+    const { keep, gone } = splitDeleted([pj('a', 'A', 100), pj('b', 'B', 500), pj('c', 'C', 1)], { a: 200, b: 300 });
+    expect(gone).toEqual(['a']);
+    expect(keep.map((c) => c.id)).toEqual(['b', 'c']);
   });
   it('qué cambió entre dos listas', () => {
     const a = pj('a', 'A', 1), b = pj('b', 'B', 1);

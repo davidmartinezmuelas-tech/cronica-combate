@@ -28,6 +28,12 @@ service cloud.firestore {
         && request.resource.data.id == id;
     }
 
+    // Lápidas de personajes borrados (id y fecha del borrado): evitan que otro dispositivo con una copia vieja lo resucite.
+    match /users/{uid}/deleted/{id} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && !anonymous();
+    }
+
     // Datos del máster en su cuenta (criaturas propias, encuentros, guiones y grupo) y las creaciones del jugador (subclases
     // y conjuros propios): igual que los personajes.
     match /users/{uid}/{kind}/{id} {

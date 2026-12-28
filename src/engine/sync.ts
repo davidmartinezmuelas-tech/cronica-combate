@@ -17,6 +17,21 @@ export function mergeCharacters(local: Character[], remote: Character[]): { toLo
   return { toLocal, toRemote };
 }
 
+/**
+ * Lápidas: ids borrados en la nube con la fecha del borrado. Un personaje local con lápida posterior a su último
+ * cambio se borró desde otro dispositivo: hay que quitarlo, no volver a subirlo. Si se editó después, se conserva.
+ */
+export function splitDeleted(local: Character[], tombs: Record<string, number>): { keep: Character[]; gone: string[] } {
+  const keep: Character[] = [];
+  const gone: string[] = [];
+  for (const c of local) {
+    const at = tombs[c.id];
+    if (at !== undefined && at >= c.updatedAt) gone.push(c.id);
+    else keep.push(c);
+  }
+  return { keep, gone };
+}
+
 /** Qué cambió entre dos listas de personajes (para subirlo): los nuevos o modificados y los borrados. */
 export function diffCharacters(prev: Character[], next: Character[]): { changed: Character[]; removed: string[] } {
   const before = new Map(prev.map((c) => [c.id, c]));

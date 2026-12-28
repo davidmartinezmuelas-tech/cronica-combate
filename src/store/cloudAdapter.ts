@@ -63,7 +63,10 @@ export interface CloudAdapter {
   /** Personajes de la cuenta: primero todos y luego cada cambio (los modificados y los ids borrados). */
   watchCharacters: (uid: string, cb: (changed: Character[], removed: string[], first: boolean) => void, onError: (e: Error) => void) => () => void;
   putCharacter: (uid: string, c: Character) => Promise<void>;
+  /** Borra el personaje y deja una lápida (id y fecha) para que otros dispositivos no lo vuelvan a subir. */
   deleteCharacter: (uid: string, id: string) => Promise<void>;
+  /** Lápidas de personajes borrados: id y fecha del borrado. */
+  getTombstones: (uid: string) => Promise<Record<string, number>>;
   /** Datos del máster en la cuenta, igual que los personajes. */
   watchItems: <T extends { id: string }>(uid: string, kind: DmKind, cb: (changed: T[], removed: string[], first: boolean) => void, onError: (e: Error) => void) => () => void;
   putItem: (uid: string, kind: DmKind, item: { id: string }) => Promise<void>;
@@ -113,7 +116,7 @@ export async function firebaseAdapter(): Promise<CloudAdapter> {
       if (u.providerData.some((p) => p.providerId === 'google.com')) await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
       else await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email || '', pass || ''));
       // sin borrado en cascada: cada documento (en lotes de 400) y luego la cuenta
-      for (const sub of ['characters', 'monsters', 'encounters', 'roster', 'scripts', 'creations']) {
+      for (const sub of ['characters', 'deleted', 'monsters', 'encounters', 'roster', 'scripts', 'creations']) {
         const snap = await F.getDocs(F.collection(db, 'users', uid, sub));
         for (let i = 0; i < snap.docs.length; i += 400) {
           const batch = F.writeBatch(db);
@@ -152,7 +155,17 @@ export async function firebaseAdapter(): Promise<CloudAdapter> {
     putItem: (uid, kind, item) => F.setDoc(F.doc(db, 'users', uid, kind, item.id), JSON.parse(JSON.stringify(item))),
     deleteItem: (uid, kind, id) => F.deleteDoc(F.doc(db, 'users', uid, kind, id)),
     putCharacter: (uid, c) => F.setDoc(F.doc(col(uid), c.id), toCloud(c)),
-    deleteCharacter: (uid, id) => F.deleteDoc(F.doc(col(uid), id)),
+    deleteCharacter: async (uid, id) => {
+      // la lápida es de ayuda: si las reglas aún no la admiten, el personaje se borra igual
+      await F.setDoc(F.doc(db, 'users', uid, 'deleted', id), { at: Date.now() }).catch(() => { /* nada */ });
+      await F.deleteDoc(F.doc(col(uid), id));
+    },
+    getTombstones: async (uid) => {
+      const snap = await F.getDocs(F.collection(db, 'users', uid, 'deleted'));
+      const out: Record<string, number> = {};
+      snap.docs.forEach((d) => { out[d.id] = Number((d.data() as { at?: number }).at) || 0; });
+      return out;
+    },
     anon: async () => { await A.signInAnonymously(auth); },
     getRoom: async (code) => {
       const d = await F.getDoc(F.doc(db, 'rooms', code));

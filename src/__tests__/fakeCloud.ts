@@ -15,6 +15,7 @@ export function fakeCloud(initialUser: CloudUser | null) {
   let charWatcher: ((changed: Character[], removed: string[], first: boolean) => void) | null = null;
   const memberWatch = new Map<string, Set<(m: RoomMember[]) => void>>();
   const rollWatch = new Map<string, Set<(r: SharedRoll[]) => void>>();
+  const tombs: Record<string, number> = {};
   const calls = { put: [] as string[], del: [] as string[], anon: 0 };
   let n = 0;
   const notify = (code: string) => {
@@ -49,7 +50,8 @@ export function fakeCloud(initialUser: CloudUser | null) {
     putItem: async (_uid, kind, x) => { const c = JSON.parse(JSON.stringify(x)); items[kind].set(x.id, c); itemWatch.get(kind)?.([c], [], false); },
     deleteItem: async (_uid, kind, id) => { items[kind].delete(id); itemWatch.get(kind)?.([], [id], false); },
     putCharacter: async (_uid, c) => { calls.put.push(c.id); remote.set(c.id, c); },
-    deleteCharacter: async (_uid, id) => { calls.del.push(id); remote.delete(id); },
+    deleteCharacter: async (_uid, id) => { calls.del.push(id); tombs[id] = Date.now(); remote.delete(id); },
+    getTombstones: async () => ({ ...tombs }),
     getRoom: async (code) => rooms.get(code)?.info || null,
     createRoom: async (info) => { rooms.set(info.code, { info, members: new Map(), rolls: [], events: [], table: [], casts: [], replies: [] }); },
     closeRoom: async (code) => { rooms.delete(code); notify(code); },
@@ -82,5 +84,5 @@ export function fakeCloud(initialUser: CloudUser | null) {
       return () => set.delete(cb);
     },
   };
-  return { adapter, remote, items, rooms, calls, setUser, emitItems: (kind: DmKind, changed: { id: string }[], removed: string[]) => itemWatch.get(kind)?.(changed, removed, false), emit: (changed: Character[], removed: string[]) => charWatcher?.(changed, removed, false) };
+  return { adapter, remote, tombs, items, rooms, calls, setUser, emitItems: (kind: DmKind, changed: { id: string }[], removed: string[]) => itemWatch.get(kind)?.(changed, removed, false), emit: (changed: Character[], removed: string[]) => charWatcher?.(changed, removed, false) };
 }

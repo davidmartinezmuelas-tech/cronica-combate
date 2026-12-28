@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Encounter, Monster, RosterEntry, Script } from '../data/types';
-import { applyItems, diffCharacters, diffItems, mergeCharacters, mergeItems, type Synced } from '../engine/sync';
+import { applyItems, diffCharacters, diffItems, mergeCharacters, mergeItems, splitDeleted, type Synced } from '../engine/sync';
 import { cloudError, firebaseAdapter, type CloudAdapter, type CloudUser, type DmKind } from './cloudAdapter';
 import { usePlayer } from './player';
 import { useStore } from './useStore';
@@ -204,11 +204,14 @@ export const useAccount = create<AccountState>()((set, get) => {
         a.putCharacter(uid, c).then(() => set({ sync: 'ok' }), (e) => set({ sync: 'error', syncError: cloudError(e) }));
       }, 1200));
     };
+    // lápidas: lo borrado desde otro dispositivo no se vuelve a subir desde este (si falla, se sincroniza como antes)
+    const tombs = await a.getTombstones(uid).catch(() => ({} as Record<string, number>));
     const unwatch = a.watchCharacters(uid, (changed, removed, first) => {
       applying = true;
       if (first) {
-        const { toLocal, toRemote } = mergeCharacters(usePlayer.getState().characters, changed);
-        usePlayer.getState().applyRemote(toLocal, []);
+        const { keep, gone } = splitDeleted(usePlayer.getState().characters, tombs);
+        const { toLocal, toRemote } = mergeCharacters(keep, changed.filter((c) => !(tombs[c.id] !== undefined && tombs[c.id] >= c.updatedAt)));
+        usePlayer.getState().applyRemote(toLocal, gone);
         toRemote.forEach((c) => a.putCharacter(uid, c).catch((e) => set({ sync: 'error', syncError: cloudError(e) })));
         ready = true;
       } else {
